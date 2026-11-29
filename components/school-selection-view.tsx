@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { type User as FirebaseUser } from "firebase/auth"
 import { School, ArrowRight, LogOut, Mail, Loader2 } from "lucide-react"
-import { ADMIN_EMAIL, COLLAB_MESSAGE_TEMPLATE } from "@/lib/constants"
+import { ADMIN_EMAIL } from "@/lib/constants"
 import { updateUserSchool } from "@/lib/user-stats"
 import { fetchApprovedSchools } from "@/lib/schools"
 
@@ -89,7 +89,7 @@ export function SchoolSelectionView({ user, onConfirmed, onLogout }: SchoolSelec
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 text-xs text-muted-foreground leading-relaxed animate-in fade-in slide-in-from-top-2">
               <p className="mb-3">We only support students from collaborated schools at the moment.</p>
               <a 
-                href={`mailto:${ADMIN_EMAIL}?body=${encodeURIComponent(COLLAB_MESSAGE_TEMPLATE)}`}
+                href={`mailto:${ADMIN_EMAIL}?subject=School%20Collaboration%20Request`}
                 className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold hover:opacity-90 transition-all"
               >
                 <Mail className="w-4 h-4" />

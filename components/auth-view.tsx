@@ -15,7 +15,7 @@ import {
   sendPasswordResetEmail,
 } from "firebase/auth"
 import { ensureUserStats } from "@/lib/user-stats"
-import { ADMIN_EMAIL, COLLAB_MESSAGE_TEMPLATE } from "@/lib/constants"
+import { ADMIN_EMAIL } from "@/lib/constants"
 import { fetchApprovedSchools, submitSchool } from "@/lib/schools"
 
 interface AuthViewProps {

@@ -23,7 +23,9 @@ import {
   Building2,
   Calendar,
   ArrowUp,
-  Flame
+  Flame,
+  Send,
+  X
 } from "lucide-react"
 
 const toMillisSafe = toTimestampMillis
@@ -42,6 +44,7 @@ import {
 } from "@/lib/dm"
 import { 
   ADMIN_EMAIL, 
+  SUPPORT_HOST_EMAIL,
   BAN_MESSAGE_TEMPLATE, 
   UNCONFIRMED_SCHOOL_TEMPLATE, 
   WELCOME_MESSAGE_TEMPLATE, 
@@ -59,11 +62,20 @@ interface AdminDashboardProps {
 
 type StudentRecord = UserStats & { uid: string }
 
+interface MailComposerState {
+  student: StudentRecord
+  subject: string
+  body: string
+}
+
 export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
   const [students, setStudents] = useState<StudentRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [openMailMenu, setOpenMailMenu] = useState<string | null>(null)
+  const [mailComposer, setMailComposer] = useState<MailComposerState | null>(null)
+  const [sendingMail, setSendingMail] = useState(false)
+  const [banningUid, setBanningUid] = useState<string | null>(null)
   const mailMenuRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [showScrollTop, setShowScrollTop] = useState(false)
@@ -160,13 +172,36 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
 
-  const getMailtoLink = (type: MessageType, student: StudentRecord) => {
+  const dispatchStudentEmail = async (to: string, subject: string, body: string) => {
+    const idToken = await user.getIdToken()
+    const res = await fetch("/api/send-email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ to, subject, text: body }),
+    })
+
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data?.error || "Failed to send email")
+    }
+    return data
+  }
+
+  const openTemplateComposer = (type: MessageType, student: StudentRecord) => {
+    if (!student.email) {
+      toast.error("This student has no registered email address.")
+      return
+    }
+
     const name = student.displayName || "Student"
     let template: { subject: string; body: string }
 
     switch (type) {
       case "unconfirmed_school":
-        template = UNCONFIRMED_SCHOOL_TEMPLATE(name, student.email || "")
+        template = UNCONFIRMED_SCHOOL_TEMPLATE(name, student.email)
         break
       case "welcome":
         template = WELCOME_MESSAGE_TEMPLATE(name)
@@ -176,27 +211,75 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
         break
     }
 
-    return `mailto:${student.email}?subject=${encodeURIComponent(template.subject)}&body=${encodeURIComponent(template.body)}`
+    setMailComposer({
+      student,
+      subject: template.subject,
+      body: template.body,
+    })
+  }
+
+  const handleConfirmSendMail = async () => {
+    if (!mailComposer) return
+    const to = mailComposer.student.email?.trim()
+    const subject = mailComposer.subject.trim()
+    const body = mailComposer.body.trim()
+
+    if (!to) {
+      toast.error("Student email address is missing.")
+      return
+    }
+    if (!subject || !body) {
+      toast.error("Subject and message cannot be empty.")
+      return
+    }
+
+    setSendingMail(true)
+    try {
+      await dispatchStudentEmail(to, subject, body)
+      toast.success(`Email sent to ${to} via ${SUPPORT_HOST_EMAIL}`)
+      setMailComposer(null)
+    } catch (err) {
+      console.error(err)
+      const message = err instanceof Error ? err.message : "Failed to send email"
+      toast.error(message)
+    } finally {
+      setSendingMail(false)
+    }
   }
 
   const handleBan = async (student: StudentRecord) => {
     if (!confirm(`Are you sure you want to ban ${student.displayName || student.email}?`)) return
     
+    setBanningUid(student.uid)
     try {
       await banUser(student.uid, "Inaccurate School Affiliation")
-      toast.success("User banned successfully")
-      
-      // Prepare mailto link
-      const body = BAN_MESSAGE_TEMPLATE.replace("[Student Name]", student.displayName || "Student")
-      const mailto = `mailto:${student.email}?subject=Important Account Action: StudyOS Access Suspended&body=${encodeURIComponent(body)}`
-      
-      // Open mailto link
-      window.location.href = mailto
+
+      const rawBody = BAN_MESSAGE_TEMPLATE.replace("[Student Name]", student.displayName || "Student")
+      const cleanBody = rawBody.replace(/^Subject:[^\r\n]*\r?\n+/i, "").trim()
+
+      if (student.email) {
+        try {
+          await dispatchStudentEmail(
+            student.email,
+            "Important Account Action: StudyOS Access Suspended",
+            cleanBody
+          )
+          toast.success(`User banned and suspension email sent via ${SUPPORT_HOST_EMAIL}`)
+        } catch (mailErr) {
+          console.error(mailErr)
+          const mailMessage = mailErr instanceof Error ? mailErr.message : "Mail delivery failed"
+          toast.warning(`User banned, but suspension email failed: ${mailMessage}`)
+        }
+      } else {
+        toast.success("User banned (no email address on file)")
+      }
       
       loadData() // refresh list
     } catch (err) {
       console.error(err)
       toast.error("Failed to ban user")
+    } finally {
+      setBanningUid(null)
     }
   }
 
@@ -666,11 +749,14 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
                     {openMailMenu === student.uid && (
                       <div className="absolute bottom-full left-0 right-0 mb-2 rounded-2xl bg-popover text-popover-foreground border border-border shadow-2xl shadow-black/10 dark:shadow-black/60 overflow-hidden z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
                         {MESSAGE_OPTIONS.map((option) => (
-                          <a
+                          <button
                             key={option.type}
-                            href={getMailtoLink(option.type, student)}
-                            onClick={() => setOpenMailMenu(null)}
-                            className="flex items-center gap-3 px-4 py-3 hover:bg-muted/80 transition-colors border-b border-border/40 last:border-b-0 cursor-pointer"
+                            type="button"
+                            onClick={() => {
+                              setOpenMailMenu(null)
+                              openTemplateComposer(option.type, student)
+                            }}
+                            className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-muted/80 transition-colors border-b border-border/40 last:border-b-0 cursor-pointer"
                           >
                             <div className={`w-8 h-8 rounded-lg ${option.bgColor} border ${option.borderColor} flex items-center justify-center shrink-0`}>
                               <Mail className={`w-4 h-4 ${option.color}`} />
@@ -679,7 +765,7 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
                               <div className={`text-xs font-bold uppercase tracking-wider ${option.color}`}>{option.label}</div>
                               <div className="text-[11px] text-muted-foreground truncate font-medium mt-0.5">{option.description}</div>
                             </div>
-                          </a>
+                          </button>
                         ))}
                       </div>
                     )}
@@ -696,10 +782,15 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
                   ) : (
                     <button 
                       onClick={() => handleBan(student)}
-                      className="px-4 py-2.5 rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-all cursor-pointer"
+                      disabled={banningUid === student.uid}
+                      className="px-4 py-2.5 rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Ban User"
                     >
-                      <Ban className="w-4 h-4" />
+                      {banningUid === student.uid ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Ban className="w-4 h-4" />
+                      )}
                     </button>
                   )}
                 </div>
@@ -708,6 +799,104 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
           )}
         </div>
       </div>
+
+      {/* Mail Student Preview & Send Modal */}
+      {mailComposer && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="w-full max-w-lg rounded-3xl bg-card border border-border shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border/70">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                  <Mail className="w-4 h-4 text-primary" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">Send Student Email</h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    From <span className="font-semibold text-foreground">{SUPPORT_HOST_EMAIL}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={sendingMail}
+                onClick={() => setMailComposer(null)}
+                className="w-8 h-8 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
+                aria-label="Close mail modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="text-xs text-muted-foreground bg-muted/50 border border-border/60 rounded-xl px-3.5 py-2.5">
+                To:{" "}
+                <span className="font-semibold text-foreground">
+                  {mailComposer.student.displayName || "Student"} &lt;{mailComposer.student.email}&gt;
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                  Subject
+                </label>
+                <input
+                  type="text"
+                  value={mailComposer.subject}
+                  disabled={sendingMail}
+                  onChange={(e) =>
+                    setMailComposer((prev) => (prev ? { ...prev, subject: e.target.value } : prev))
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:opacity-60"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                  Message
+                </label>
+                <textarea
+                  rows={8}
+                  value={mailComposer.body}
+                  disabled={sendingMail}
+                  onChange={(e) =>
+                    setMailComposer((prev) => (prev ? { ...prev, body: e.target.value } : prev))
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/25 resize-y disabled:opacity-60"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 px-5 py-4 border-t border-border/70 bg-muted/20">
+              <button
+                type="button"
+                disabled={sendingMail}
+                onClick={() => setMailComposer(null)}
+                className="px-4 py-2.5 rounded-xl border border-border bg-background hover:bg-muted text-xs font-bold uppercase tracking-wider text-foreground transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={sendingMail}
+                onClick={handleConfirmSendMail}
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+              >
+                {sendingMail ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-3.5 h-3.5" />
+                    Send Email
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Scroll to Top Button */}
       {showScrollTop && (

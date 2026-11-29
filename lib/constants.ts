@@ -10,19 +10,7 @@ export const COLLABORATED_SCHOOLS = DEFAULT_SCHOOLS
 export type CollaboratedSchool = typeof DEFAULT_SCHOOLS[number]
 
 export const ADMIN_EMAIL = "precykelly345@gmail.com"
-
-export const COLLAB_MESSAGE_TEMPLATE = `Subject: School Collaboration Request for StudyOS
-
-Dear Admin,
-
-I would like to request a collaboration for my school to join the StudyOS platform.
-
-School Name: [Enter School Name Here]
-Location: [Enter School Location]
-Contact Person: [Your Name]
-Contact Number: [Your Phone Number]
-
-Thank you.`
+export const SUPPORT_HOST_EMAIL = "support.studyos@gmail.com"
 
 export const BAN_MESSAGE_TEMPLATE = `Subject: Important Account Action: StudyOS Access Suspended
 
@@ -73,7 +61,7 @@ Welcome to StudyOS! We're thrilled to have you on board.
 Your account has been successfully registered, and you're now part of a growing community of students preparing smarter for their exams.
 
 Here's what you can do right away:
-• Start practicing with curated past questions
+• Start practicing with curated JSS (BECE) and SSS (WAEC, NECO & JAMB) past questions
 • Track your progress on the leaderboard
 • Compete with other students and climb the ranks
 • Chat with other students and study together

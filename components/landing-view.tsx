@@ -406,8 +406,8 @@ export function LandingView({
               <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-4">
                 <BookOpen className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-slate-900 mb-2">What&apos;s StudyOS About?</h3>
-              <p className="text-sm text-black font-normal leading-relaxed">
+              <h3 className="text-lg font-bold text-slate-900 mb-2">What&apos;s StudyOS About?</h3>
+              <p className="text-lg text-black font-normal leading-relaxed">
                 StudyOS is a dedicated digital exam preparation platform aggregating thousands of verified past questions across BECE, WAEC (WASSCE), NECO, JAMB (UTME), and Post-UTME for all secondary school subjects with step-by-step explanations.
               </p>
             </div>
@@ -416,9 +416,9 @@ export function LandingView({
               <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-4">
                 <GraduationCap className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-slate-900 mb-2">Who We Built It For?</h3>
-              <p className="text-sm text-black font-normal leading-relaxed">
-                Purpose-built for Secondary School students (JSS 1–3 &amp; SSS 1–3 / Year 7–12) and partner schools preparing candidates for top performance across Junior and Senior national examinations.
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Who We Built It For?</h3>
+              <p className="text-lg text-black font-normal leading-relaxed">
+                Purpose-built for Secondary School students (JSS 1–3 &amp; SSS 1–3 OR Year 7–12) and partner schools preparing candidates for top performance across Junior and Senior national examinations.
               </p>
             </div>
 
@@ -426,8 +426,8 @@ export function LandingView({
               <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-4">
                 <Target className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-slate-900 mb-2">Benefits for Students?</h3>
-              <p className="text-sm text-black font-normal leading-relaxed">
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Benefits for Students?</h3>
+              <p className="text-lg text-black font-normal leading-relaxed">
                 Students practice under real timed exam simulation conditions, build protected daily exam streaks, track subject mastery, compete on the National Ranking Leaderboard, and study together in peer rooms.
               </p>
             </div>
