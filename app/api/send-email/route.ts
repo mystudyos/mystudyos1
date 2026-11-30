@@ -5,6 +5,10 @@ import { ADMIN_EMAIL, SUPPORT_HOST_EMAIL } from "@/lib/constants"
 
 export const runtime = "nodejs"
 
+const MAX_EMAIL_LENGTH = 254
+const MAX_SUBJECT_LENGTH = 200
+const MAX_TEXT_LENGTH = 20_000
+
 interface SendEmailPayload {
   to?: string
   subject?: string
@@ -12,6 +16,23 @@ interface SendEmailPayload {
 }
 
 const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function isValidRecipientEmail(value: string): boolean {
+  if (!value || value.length > MAX_EMAIL_LENGTH) return false
+  if (!BASIC_EMAIL_REGEX.test(value)) return false
+
+  const atIndex = value.indexOf("@")
+  if (atIndex <= 0 || atIndex !== value.lastIndexOf("@")) return false
+
+  const localPart = value.slice(0, atIndex)
+  const domainPart = value.slice(atIndex + 1)
+
+  if (localPart.length > 64 || domainPart.length < 3 || !domainPart.includes(".")) {
+    return false
+  }
+
+  return true
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -67,16 +88,28 @@ export async function POST(req: NextRequest) {
     }
 
     const body = (await req.json()) as SendEmailPayload
-    const to = (body.to || "").replace(/[\r\n]/g, "").trim()
-    const subject = (body.subject || "").replace(/[\r\n]+/g, " ").trim()
-    const text = (body.text || "").trim()
+    const to = typeof body.to === "string" ? body.to.replace(/[\r\n]/g, "").trim() : ""
+    const subject =
+      typeof body.subject === "string"
+        ? body.subject.replace(/[\r\n]+/g, " ").trim()
+        : ""
+    const text = typeof body.text === "string" ? body.text.trim() : ""
 
-    if (!BASIC_EMAIL_REGEX.test(to)) {
-      return NextResponse.json({ error: "Valid recipient email is required." }, { status: 400 })
+    if (!isValidRecipientEmail(to)) {
+      return NextResponse.json(
+        { error: "Valid recipient email is required." },
+        { status: 400 }
+      )
     }
     if (!subject || !text) {
       return NextResponse.json(
         { error: "Subject and message body are required." },
+        { status: 400 }
+      )
+    }
+    if (subject.length > MAX_SUBJECT_LENGTH || text.length > MAX_TEXT_LENGTH) {
+      return NextResponse.json(
+        { error: "Subject or message body exceeds maximum allowed length." },
         { status: 400 }
       )
     }
@@ -126,8 +159,9 @@ export async function POST(req: NextRequest) {
     })
   } catch (err) {
     console.error("[Send Email API] Failed to send email:", err)
-    const message =
-      err instanceof Error ? err.message : "Failed to send email via host mail server."
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json(
+      { error: "Failed to send email via host mail server." },
+      { status: 500 }
+    )
   }
 }
