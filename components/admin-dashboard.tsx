@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import { createPortal } from "react-dom"
 import { type User as FirebaseUser } from "firebase/auth"
 import { 
   Users, 
@@ -183,9 +184,17 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
       body: JSON.stringify({ to, subject, text: body }),
     })
 
-    const data = await res.json().catch(() => ({}))
+    const rawText = await res.text().catch(() => "")
+    let data: { error?: string; message?: string } = {}
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText)
+      } catch {
+        data = {}
+      }
+    }
     if (!res.ok) {
-      throw new Error(data?.error || "Failed to send email")
+      throw new Error(data?.error || data?.message || `Failed to send email (HTTP ${res.status})`)
     }
     return data
   }
@@ -801,105 +810,108 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
       </div>
 
       {/* Mail Student Preview & Send Modal */}
-      {mailComposer && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-lg rounded-3xl bg-card border border-border shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border/70">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-                  <Mail className="w-4 h-4 text-primary" />
+      {mailComposer &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-100 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] animate-in fade-in duration-200">
+            <div className="w-full max-w-lg max-h-[85dvh] flex flex-col rounded-3xl bg-card border border-border shadow-2xl overflow-hidden">
+              <div className="shrink-0 flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border/70">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                    <Mail className="w-4 h-4 text-primary" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-foreground">Send Student Email</h3>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      From <span className="font-semibold text-foreground">{SUPPORT_HOST_EMAIL}</span>
+                    </p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  disabled={sendingMail}
+                  onClick={() => setMailComposer(null)}
+                  className="w-8 h-8 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                  aria-label="Close mail modal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3 sm:space-y-4">
+                <div className="text-xs text-muted-foreground bg-muted/50 border border-border/60 rounded-xl px-3.5 py-2.5 wrap-break-words">
+                  To:{" "}
+                  <span className="font-semibold text-foreground">
+                    {mailComposer.student.displayName || "Student"} &lt;{mailComposer.student.email}&gt;
+                  </span>
+                </div>
+
                 <div>
-                  <h3 className="text-sm font-bold text-foreground">Send Student Email</h3>
-                  <p className="text-[11px] text-muted-foreground">
-                    From <span className="font-semibold text-foreground">{SUPPORT_HOST_EMAIL}</span>
-                  </p>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                    Subject
+                  </label>
+                  <input
+                    type="text"
+                    value={mailComposer.subject}
+                    disabled={sendingMail}
+                    onChange={(e) =>
+                      setMailComposer((prev) => (prev ? { ...prev, subject: e.target.value } : prev))
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:opacity-60"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                    Message
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={mailComposer.body}
+                    disabled={sendingMail}
+                    onChange={(e) =>
+                      setMailComposer((prev) => (prev ? { ...prev, body: e.target.value } : prev))
+                    }
+                    className="w-full min-h-31.25 sm:min-h-41.25 px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/25 resize-y disabled:opacity-60"
+                  />
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={sendingMail}
-                onClick={() => setMailComposer(null)}
-                className="w-8 h-8 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
-                aria-label="Close mail modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="p-5 space-y-4">
-              <div className="text-xs text-muted-foreground bg-muted/50 border border-border/60 rounded-xl px-3.5 py-2.5">
-                To:{" "}
-                <span className="font-semibold text-foreground">
-                  {mailComposer.student.displayName || "Student"} &lt;{mailComposer.student.email}&gt;
-                </span>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                  Subject
-                </label>
-                <input
-                  type="text"
-                  value={mailComposer.subject}
+              <div className="shrink-0 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 px-4 sm:px-5 py-3.5 sm:py-4 border-t border-border/70 bg-muted/20">
+                <button
+                  type="button"
                   disabled={sendingMail}
-                  onChange={(e) =>
-                    setMailComposer((prev) => (prev ? { ...prev, subject: e.target.value } : prev))
-                  }
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:opacity-60"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                  Message
-                </label>
-                <textarea
-                  rows={8}
-                  value={mailComposer.body}
+                  onClick={() => setMailComposer(null)}
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-border bg-background hover:bg-muted text-xs font-bold uppercase tracking-wider text-foreground flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
                   disabled={sendingMail}
-                  onChange={(e) =>
-                    setMailComposer((prev) => (prev ? { ...prev, body: e.target.value } : prev))
-                  }
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-border text-sm text-foreground leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/25 resize-y disabled:opacity-60"
-                />
+                  onClick={handleConfirmSendMail}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {sendingMail ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-3.5 h-3.5" />
+                      Send Email
+                    </>
+                  )}
+                </button>
               </div>
             </div>
-
-            <div className="flex items-center justify-end gap-2.5 px-5 py-4 border-t border-border/70 bg-muted/20">
-              <button
-                type="button"
-                disabled={sendingMail}
-                onClick={() => setMailComposer(null)}
-                className="px-4 py-2.5 rounded-xl border border-border bg-background hover:bg-muted text-xs font-bold uppercase tracking-wider text-foreground transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={sendingMail}
-                onClick={handleConfirmSendMail}
-                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
-              >
-                {sendingMail ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    <Send className="w-3.5 h-3.5" />
-                    Send Email
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* Scroll to Top Button */}
-      {showScrollTop && (
+      {showScrollTop && !mailComposer && (
         <button
           onClick={handleScrollToTop}
           className="fixed bottom-24 sm:bottom-8 right-6 sm:right-8 z-50 p-3 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hover:scale-110 active:scale-95 transition-all duration-200 flex items-center justify-center cursor-pointer animate-in fade-in zoom-in-75"
