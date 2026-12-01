@@ -10,6 +10,15 @@ import {
   Menu,
   X,
 } from "lucide-react"
+import partnersData from "@/lib/partners.json"
+
+interface MarqueeItem {
+  name: string
+  subtitle: string
+  logo: string
+}
+
+const PARTNERS: MarqueeItem[] = partnersData
 
 interface LandingViewProps {
   onContinueToAuth: (mode?: "signin" | "signup") => void
@@ -46,7 +55,7 @@ const CAPSULE_STUDENTS = {
   },
 }
 
-const EXAM_BOARDS = [
+const EXAM_BOARDS: MarqueeItem[] = [
   {
     name: "WAEC",
     subtitle: "WASSCE (Senior Secondary)",
@@ -78,6 +87,128 @@ const EXAM_BOARDS = [
     logo: "/exams/nabteb.webp",
   },
 ]
+
+interface LogoMarqueeSectionProps {
+  id?: string
+  eyebrow: string
+  heading: string
+  items: MarqueeItem[]
+  logoAltSuffix: string
+  marqueeThreshold?: number
+}
+
+function LogoMarqueeSection({
+  id,
+  eyebrow,
+  heading,
+  items,
+  logoAltSuffix,
+  marqueeThreshold = 5,
+}: LogoMarqueeSectionProps) {
+  if (items.length === 0) return null
+
+  const useMarquee = items.length >= marqueeThreshold
+  const repeatPerHalf = useMarquee ? Math.max(1, Math.ceil(6 / items.length)) : 1
+  const halfTrack: MarqueeItem[] = Array.from(
+    { length: repeatPerHalf },
+    () => items
+  ).flat()
+  const durationSeconds = Math.max(20, Math.round(halfTrack.length * 4.2))
+
+  return (
+    <div id={id} className={id ? "pt-2 scroll-mt-28" : "pt-2"}>
+      <div className="text-center mb-6 sm:mb-8">
+        <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] text-primary mb-1.5">
+          {eyebrow}
+        </p>
+        <h3 className="text-lg sm:text-xl font-bold text-slate-900">
+          {heading}
+        </h3>
+      </div>
+
+      {useMarquee ? (
+        <div className="relative w-full overflow-hidden py-2">
+          {/* Left & Right Soft Gradient Edge Fades */}
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 sm:w-20 bg-linear-to-r from-slate-50/95 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 sm:w-20 bg-linear-to-l from-slate-50/95 to-transparent" />
+
+          <div
+            className="landing-marquee-track flex items-center w-max hover:[animation-play-state:paused]"
+            style={{ animationDuration: `${durationSeconds}s` }}
+          >
+            {[0, 1].map((halfIndex) => (
+              <div
+                key={halfIndex}
+                aria-hidden={halfIndex === 1 ? true : undefined}
+                className="flex items-center gap-4 sm:gap-6 pr-4 sm:pr-6 shrink-0"
+              >
+                {halfTrack.map((item, idx) => {
+                  const isDuplicate = halfIndex === 1 || idx >= items.length
+                  return (
+                    <div
+                      key={`${item.name}-${halfIndex}-${idx}`}
+                      aria-hidden={isDuplicate ? true : undefined}
+                      className="shrink-0 min-w-52 sm:min-w-64 max-w-72 h-20 sm:h-22 rounded-2xl bg-white border border-slate-200/80 px-4 py-3 flex items-center gap-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+                    >
+                      <div className="shrink-0 w-12 h-12 sm:w-13 sm:h-13 rounded-xl bg-white border border-slate-100 p-1 flex items-center justify-center overflow-hidden">
+                        <img
+                          src={item.logo}
+                          alt={isDuplicate ? "" : `${item.name} ${logoAltSuffix}`}
+                          width={48}
+                          height={48}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-contain shrink-0"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1 text-left">
+                        <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-tight whitespace-nowrap">
+                          {item.name}
+                        </p>
+                        <p className="text-[11px] sm:text-xs text-slate-600 font-medium mt-0.5 truncate">
+                          {item.subtitle}
+                        </p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 max-w-sm mx-auto sm:max-w-none sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-5 py-2">
+          {items.map((item) => (
+            <div
+              key={item.name}
+              className="rounded-2xl bg-white border border-slate-200/80 px-3 py-3.5 sm:px-5 sm:py-3.5 sm:min-w-64 sm:h-22 flex flex-col sm:flex-row items-center sm:items-center gap-2 sm:gap-3.5 text-center sm:text-left shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+            >
+              <div className="shrink-0 w-11 h-11 sm:w-13 sm:h-13 rounded-xl bg-white border border-slate-100 p-1 flex items-center justify-center overflow-hidden">
+                <img
+                  src={item.logo}
+                  alt={`${item.name} ${logoAltSuffix}`}
+                  width={48}
+                  height={48}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-contain shrink-0"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs sm:text-base font-extrabold text-slate-900 leading-snug sm:leading-tight sm:whitespace-nowrap">
+                  {item.name}
+                </p>
+                <p className="text-[11px] sm:text-xs text-slate-600 font-medium mt-0.5">
+                  {item.subtitle}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export function LandingView({
   onContinueToAuth,
@@ -264,7 +395,7 @@ export function LandingView({
               Study Hub
             </h1>
 
-            <p className="mt-5 sm:mt-6 text-sm sm:text-base text-black font-normal leading-relaxed max-w-md">
+            <p className="mt-5 sm:mt-6 text-xl sm:text-lg text-black font-normal leading-relaxed max-w-md">
               [ StudyOS ] is an interactive exam preparation and learning hub built for Secondary students to master Exam past questions, build daily study streaks, and excel across every subject.
             </p>
 
@@ -427,62 +558,36 @@ export function LandingView({
                 <Target className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 mb-2">Benefits for Students?</h3>
+
               <p className="text-lg text-black font-normal leading-relaxed">
                 Students practice under real timed exam simulation conditions, build protected daily exam streaks, track subject mastery, compete on the National Ranking Leaderboard, and study together in peer rooms.
               </p>
             </div>
           </div>
 
-          {/* Section 2: Official Examination Boards Auto-Scrolling Marquee */}
-          <div className="pt-2">
-            <div className="text-center mb-6 sm:mb-8">
-              <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] text-primary mb-1.5">
-                Supported Examination Bodies
-              </p>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900">
-                Built for Nigerian &amp; West African exams
-              </h3>
-            </div>
+          {/* Section 2: Official Partners (JSON-driven via lib/partners.json) */}
+          <LogoMarqueeSection
+            id="partners"
+            eyebrow="Our Official Partners"
+            heading="Trusted by partner schools & academies"
+            items={PARTNERS}
+            logoAltSuffix="official logo"
+          />
 
-            <div className="relative w-full overflow-hidden py-2">
-              {/* Left & Right Soft Gradient Edge Fades */}
-              <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 sm:w-20 bg-linear-to-r from-slate-50/95 to-transparent" />
-              <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 sm:w-20 bg-linear-to-l from-slate-50/95 to-transparent" />
+          {PARTNERS.length > 0 && (
+            <div
+              className="border-t border-dashed border-slate-300/90"
+              aria-hidden="true"
+            />
+          )}
 
-              <div className="landing-marquee-track flex items-center gap-4 sm:gap-6 w-max">
-                {[...EXAM_BOARDS, ...EXAM_BOARDS].map((board, idx) => {
-                  const isDuplicate = idx >= EXAM_BOARDS.length
-                  return (
-                    <div
-                      key={`${board.name}-${idx}`}
-                      aria-hidden={isDuplicate ? true : undefined}
-                      className="shrink-0 w-56 sm:w-64 h-20 sm:h-22 rounded-2xl bg-white border border-slate-200/80 px-4 py-3 flex items-center gap-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
-                    >
-                      <div className="shrink-0 w-12 h-12 sm:w-13 sm:h-13 rounded-xl bg-slate-50 border border-slate-100 p-1.5 flex items-center justify-center overflow-hidden">
-                        <img
-                          src={board.logo}
-                          alt={isDuplicate ? "" : `${board.name} official logo`}
-                          width={48}
-                          height={48}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-contain shrink-0"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1 text-left">
-                        <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-tight truncate">
-                          {board.name}
-                        </p>
-                        <p className="text-[11px] sm:text-xs text-slate-600 font-medium mt-0.5 truncate">
-                          {board.subtitle}
-                        </p>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          </div>
+          {/* Section 3: Official Examination Boards Auto-Scrolling Marquee */}
+          <LogoMarqueeSection
+            eyebrow="Supported Examination Bodies"
+            heading="Built for Nigerian & West African exams"
+            items={EXAM_BOARDS}
+            logoAltSuffix="official logo"
+          />
         </div>
       </div>
       </main>

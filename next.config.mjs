@@ -40,6 +40,12 @@ const nextConfig = {
         ],
       },
       {
+        source: "/partners/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" },
+        ],
+      },
+      {
         source: "/firebase-messaging-sw.js",
         headers: [
           { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
