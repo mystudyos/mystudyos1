@@ -98,8 +98,13 @@ export function extractHashedIpSubnet(req: NextRequest): string | null {
 
 export function sanitizeHostVisibleName(raw: string | null | undefined, fallback = "Student"): string {
   if (!raw) return fallback
-  const cleaned = raw
-    .replace(URL_IN_NAME_REGEX, "")
+  let withoutUrls = raw
+  while (true) {
+    const next = withoutUrls.replace(URL_IN_NAME_REGEX, "")
+    if (next === withoutUrls) break
+    withoutUrls = next
+  }
+  const cleaned = withoutUrls
     .replace(/[<>{}[\]]/g, "")
     .replace(/\s+/g, " ")
     .trim()
