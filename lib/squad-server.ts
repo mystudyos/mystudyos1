@@ -108,10 +108,10 @@ export function sanitizeHostVisibleName(raw: string | null | undefined, fallback
 }
 
 export function generateShortCode(): string {
-  const bytes = crypto.randomBytes(SQUAD_SHORT_CODE_LENGTH)
   let out = ""
   for (let i = 0; i < SQUAD_SHORT_CODE_LENGTH; i++) {
-    out += SHORT_CODE_ALPHABET[bytes[i] % SHORT_CODE_ALPHABET.length]
+    const index = crypto.randomInt(SHORT_CODE_ALPHABET.length)
+    out += SHORT_CODE_ALPHABET[index]
   }
   return out
 }
