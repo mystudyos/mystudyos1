@@ -345,7 +345,7 @@ export function SquadHostWizard({
           <div className="space-y-1.5">
             <h2 className="text-xl font-bold text-foreground">Free Hosts Used</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              You&apos;ve used your free Squad Study hosts. Go Pro to keep hosting.
+              Out of free hosts. Go Pro!
             </p>
           </div>
           <div className="rounded-2xl bg-primary/10 border border-primary/20 p-4">
@@ -356,7 +356,7 @@ export function SquadHostWizard({
               </span>
             </p>
             <p className="text-xs text-muted-foreground mt-1">
-              Unlimited hosting • You can still join friends&apos; links free
+              Unlimited hosting • Join friends’ links free
             </p>
           </div>
           <button

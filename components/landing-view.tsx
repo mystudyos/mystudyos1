@@ -14,7 +14,6 @@ import partnersData from "@/lib/partners.json"
 
 interface MarqueeItem {
   name: string
-  subtitle: string
   logo: string
 }
 
@@ -58,43 +57,110 @@ const CAPSULE_STUDENTS = {
 const EXAM_BOARDS: MarqueeItem[] = [
   {
     name: "WAEC",
-    subtitle: "WASSCE (Senior Secondary)",
     logo: "/exams/waec.webp",
   },
   {
     name: "NECO",
-    subtitle: "SSCE & National Exams",
     logo: "/exams/neco.webp",
   },
   {
     name: "JAMB",
-    subtitle: "UTME Tertiary Entrance",
     logo: "/exams/jamb.webp",
   },
   {
     name: "BECE",
-    subtitle: "Junior Secondary",
     logo: "/exams/bece.webp",
   },
   {
     name: "Post-UTME",
-    subtitle: "University Screening",
     logo: "/exams/post-utme.webp",
   },
   {
     name: "NABTEB",
-    subtitle: "Technical & Business",
     logo: "/exams/nabteb.webp",
   },
 ]
 
 interface LogoMarqueeSectionProps {
   id?: string
-  eyebrow: string
+  eyebrow?: string
   heading: string
   items: MarqueeItem[]
   logoAltSuffix: string
+  variant?: "logos-only" | "cards"
   marqueeThreshold?: number
+}
+
+function LogoOnlyItem({
+  item,
+  logoAltSuffix,
+  isDuplicate = false,
+}: {
+  item: MarqueeItem
+  logoAltSuffix: string
+  isDuplicate?: boolean
+}) {
+  return (
+    <div
+      aria-hidden={isDuplicate ? true : undefined}
+      title={isDuplicate ? undefined : item.name}
+      className="shrink-0 flex items-center justify-center p-1"
+    >
+      <img
+        src={item.logo}
+        alt={isDuplicate ? "" : `${item.name} ${logoAltSuffix}`}
+        loading="lazy"
+        decoding="async"
+        className="h-24 sm:h-32 lg:h-36 w-auto max-w-full object-contain mix-blend-multiply select-none transition-transform duration-200 hover:scale-105"
+      />
+    </div>
+  )
+}
+
+function CardLogoItem({
+  item,
+  logoAltSuffix,
+  compactStatic = false,
+  isDuplicate = false,
+}: {
+  item: MarqueeItem
+  logoAltSuffix: string
+  compactStatic?: boolean
+  isDuplicate?: boolean
+}) {
+  const cardClass = compactStatic
+    ? "rounded-2xl bg-white border border-slate-200/80 px-3 py-3.5 sm:px-5 sm:py-3.5 sm:min-w-64 sm:h-22 flex flex-col sm:flex-row items-center gap-2 sm:gap-3.5 text-center sm:text-left shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+    : "shrink-0 min-w-52 sm:min-w-64 max-w-72 h-20 sm:h-22 rounded-2xl bg-white border border-slate-200/80 px-4 py-3 flex items-center gap-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+
+  const iconWrapClass = compactStatic
+    ? "shrink-0 w-11 h-11 sm:w-13 sm:h-13 rounded-xl bg-white border border-slate-100 p-1 flex items-center justify-center overflow-hidden"
+    : "shrink-0 w-12 h-12 sm:w-13 sm:h-13 rounded-xl bg-white border border-slate-100 p-1 flex items-center justify-center overflow-hidden"
+
+  const titleClass = compactStatic
+    ? "text-xs sm:text-base font-extrabold text-slate-900 leading-snug sm:leading-tight sm:whitespace-nowrap"
+    : "text-lg sm:text-xl font-extrabold text-slate-900 leading-tight whitespace-nowrap"
+
+  return (
+    <div
+      aria-hidden={isDuplicate ? true : undefined}
+      className={cardClass}
+    >
+      <div className={iconWrapClass}>
+        <img
+          src={item.logo}
+          alt={isDuplicate ? "" : `${item.name} ${logoAltSuffix}`}
+          width={48}
+          height={48}
+          loading="lazy"
+          decoding="async"
+          className="w-full h-full object-contain shrink-0"
+        />
+      </div>
+      <div className={compactStatic ? "min-w-0 flex-1" : "min-w-0 flex-1 text-left"}>
+        <p className={titleClass}>{item.name}</p>
+      </div>
+    </div>
+  )
 }
 
 function LogoMarqueeSection({
@@ -103,6 +169,7 @@ function LogoMarqueeSection({
   heading,
   items,
   logoAltSuffix,
+  variant = "cards",
   marqueeThreshold = 5,
 }: LogoMarqueeSectionProps) {
   if (items.length === 0) return null
@@ -114,14 +181,23 @@ function LogoMarqueeSection({
     () => items
   ).flat()
   const durationSeconds = Math.max(20, Math.round(halfTrack.length * 4.2))
+  const isLogosOnly = variant === "logos-only"
 
   return (
     <div id={id} className={id ? "pt-2 scroll-mt-28" : "pt-2"}>
       <div className="text-center mb-6 sm:mb-8">
-        <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] text-primary mb-1.5">
-          {eyebrow}
-        </p>
-        <h3 className="text-lg sm:text-xl font-bold text-slate-900">
+        {eyebrow && (
+          <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] text-primary mb-1.5">
+            {eyebrow}
+          </p>
+        )}
+        <h3
+          className={
+            eyebrow
+              ? "text-lg sm:text-xl font-bold text-slate-900"
+              : "text-xl sm:text-2xl font-bold text-slate-900 tracking-tight"
+          }
+        >
           {heading}
         </h3>
       </div>
@@ -140,36 +216,28 @@ function LogoMarqueeSection({
               <div
                 key={halfIndex}
                 aria-hidden={halfIndex === 1 ? true : undefined}
-                className="flex items-center gap-4 sm:gap-6 pr-4 sm:pr-6 shrink-0"
+                className={
+                  isLogosOnly
+                    ? "flex items-center gap-10 sm:gap-16 pr-10 sm:pr-16 shrink-0"
+                    : "flex items-center gap-4 sm:gap-6 pr-4 sm:pr-6 shrink-0"
+                }
               >
                 {halfTrack.map((item, idx) => {
                   const isDuplicate = halfIndex === 1 || idx >= items.length
-                  return (
-                    <div
+                  return isLogosOnly ? (
+                    <LogoOnlyItem
                       key={`${item.name}-${halfIndex}-${idx}`}
-                      aria-hidden={isDuplicate ? true : undefined}
-                      className="shrink-0 min-w-52 sm:min-w-64 max-w-72 h-20 sm:h-22 rounded-2xl bg-white border border-slate-200/80 px-4 py-3 flex items-center gap-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
-                    >
-                      <div className="shrink-0 w-12 h-12 sm:w-13 sm:h-13 rounded-xl bg-white border border-slate-100 p-1 flex items-center justify-center overflow-hidden">
-                        <img
-                          src={item.logo}
-                          alt={isDuplicate ? "" : `${item.name} ${logoAltSuffix}`}
-                          width={48}
-                          height={48}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-contain shrink-0"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1 text-left">
-                        <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-tight whitespace-nowrap">
-                          {item.name}
-                        </p>
-                        <p className="text-[11px] sm:text-xs text-slate-600 font-medium mt-0.5 truncate">
-                          {item.subtitle}
-                        </p>
-                      </div>
-                    </div>
+                      item={item}
+                      logoAltSuffix={logoAltSuffix}
+                      isDuplicate={isDuplicate}
+                    />
+                  ) : (
+                    <CardLogoItem
+                      key={`${item.name}-${halfIndex}-${idx}`}
+                      item={item}
+                      logoAltSuffix={logoAltSuffix}
+                      isDuplicate={isDuplicate}
+                    />
                   )
                 })}
               </div>
@@ -177,33 +245,29 @@ function LogoMarqueeSection({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 max-w-sm mx-auto sm:max-w-none sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-5 py-2">
-          {items.map((item) => (
-            <div
-              key={item.name}
-              className="rounded-2xl bg-white border border-slate-200/80 px-3 py-3.5 sm:px-5 sm:py-3.5 sm:min-w-64 sm:h-22 flex flex-col sm:flex-row items-center sm:items-center gap-2 sm:gap-3.5 text-center sm:text-left shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
-            >
-              <div className="shrink-0 w-11 h-11 sm:w-13 sm:h-13 rounded-xl bg-white border border-slate-100 p-1 flex items-center justify-center overflow-hidden">
-                <img
-                  src={item.logo}
-                  alt={`${item.name} ${logoAltSuffix}`}
-                  width={48}
-                  height={48}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-contain shrink-0"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs sm:text-base font-extrabold text-slate-900 leading-snug sm:leading-tight sm:whitespace-nowrap">
-                  {item.name}
-                </p>
-                <p className="text-[11px] sm:text-xs text-slate-600 font-medium mt-0.5">
-                  {item.subtitle}
-                </p>
-              </div>
-            </div>
-          ))}
+        <div
+          className={
+            isLogosOnly
+              ? "flex flex-wrap items-center justify-center gap-8 sm:gap-16 lg:gap-20 py-2"
+              : "grid grid-cols-2 gap-3 max-w-sm mx-auto sm:max-w-none sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-5 py-2"
+          }
+        >
+          {items.map((item) =>
+            isLogosOnly ? (
+              <LogoOnlyItem
+                key={item.name}
+                item={item}
+                logoAltSuffix={logoAltSuffix}
+              />
+            ) : (
+              <CardLogoItem
+                key={item.name}
+                item={item}
+                logoAltSuffix={logoAltSuffix}
+                compactStatic
+              />
+            )
+          )}
         </div>
       )}
     </div>
@@ -568,10 +632,10 @@ export function LandingView({
           {/* Section 2: Official Partners (JSON-driven via lib/partners.json) */}
           <LogoMarqueeSection
             id="partners"
-            eyebrow="Our Official Partners"
-            heading="Trusted by partner schools & academies"
+            heading="Our Official Partners"
             items={PARTNERS}
             logoAltSuffix="official logo"
+            variant="logos-only"
           />
 
           {PARTNERS.length > 0 && (
@@ -587,6 +651,7 @@ export function LandingView({
             heading="Built for Nigerian & West African exams"
             items={EXAM_BOARDS}
             logoAltSuffix="official logo"
+            variant="cards"
           />
         </div>
       </div>
