@@ -43,7 +43,7 @@ export function LegalView({ type, onBack }: LegalViewProps) {
             {getHeaderTitle()}
           </h1>
           <p className="text-sm text-foreground/50 tracking-wide">
-            Last updated: May 27, 2026
+            Last updated: Dec 2, 2026
           </p>
         </div>
  
@@ -53,7 +53,7 @@ export function LegalView({ type, onBack }: LegalViewProps) {
               <section>
                 <h2 className="text-foreground text-base font-semibold mb-3 tracking-wide">1. Information We Collect</h2>
                 <p>
-                  StudyOS collects details necessary to provide our BECE preparation platform. This includes your name, email address, profile photo, and school selection or submission. We also record study streaks, earned medals, performance statistics, and responses to past question materials to generate smart dashboard analytics.
+                  StudyOS collects details necessary to provide our curated preparation platform. This includes your name, email address, profile photo, and school selection or submission. We also record study streaks, earned noticed medals, performance statistics, and responses to past question materials to generate smart dashboard analytics.
                 </p>
               </section>
               
@@ -99,14 +99,14 @@ export function LegalView({ type, onBack }: LegalViewProps) {
               <section>
                 <h2 className="text-foreground text-base font-semibold mb-3 tracking-wide">3. StudyOS Pro Subscriptions</h2>
                 <p>
-                  Premium features, unlimited test formats, and advanced analytics are offered under our paid Pro Tier. Subscriptions are billed on a recurring billing cycle. You can cancel your subscription at any time; however, partial months of subscription service are non-refundable.
+                  Premium features, unlimited test formats, and advanced analytics are offered under our paid Pro Tier. Subscriptions are billed on the recurring billing cycle. You can cancel your subscription at any time; however, partial months of subscription service are non-refundable.
                 </p>
               </section>
 
               <section>
                 <h2 className="text-foreground text-base font-semibold mb-3 tracking-wide">4. Educational Disclaimer</h2>
                 <p>
-                  StudyOS is an auxiliary training tool built for JSS3 BECE preparation. While our past question databases and AI systems aim for academic precision, we do not guarantee specific scores, test results, or official examination outcomes.
+                  StudyOS is an premium responsive workspace for EXAM PREP. While our past question databases and AI systems aim for academic precision, we do not guarantee specific scores, test results, or official examination outcomes.
                 </p>
               </section>
 

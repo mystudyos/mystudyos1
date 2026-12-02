@@ -587,12 +587,11 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
                       )}
                     </div>
                     <p className="text-xs text-white/80 mt-0.5 truncate">
-                      Live timed quiz with friends
+                      Live Study With Friends
                     </p>
                   </div>
                 </div>
                 <span className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/20 border border-white/25 text-white text-xs font-extrabold uppercase tracking-wider">
-                  Play
                   <Play className="w-3.5 h-3.5 fill-current" />
                 </span>
               </button>
