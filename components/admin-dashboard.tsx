@@ -54,6 +54,7 @@ import {
   type MessageType 
 } from "@/lib/constants"
 import { fetchPendingSchools, approveSchool, rejectSchool, type SchoolDoc } from "@/lib/schools"
+import { SquadAdminPanel } from "@/components/squad/squad-admin-panel"
 import { toast } from "react-toastify"
 
 interface AdminDashboardProps {
@@ -521,6 +522,9 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
       </div>
 
       <div className="px-6 py-6 space-y-6">
+        {/* Squad Study Admin Overview (Section 10 — Additions only) */}
+        <SquadAdminPanel user={user} />
+
         {/* School Management Section */}
         <div className="space-y-4">
           <div className="flex items-center gap-2">

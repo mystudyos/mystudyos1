@@ -67,7 +67,7 @@ export function LegalView({ type, onBack }: LegalViewProps) {
               <section>
                 <h2 className="text-foreground text-base font-semibold mb-3 tracking-wide">3. Information Usage & Disclosure</h2>
                 <p>
-                  We use your information strictly to support personal progress, manage streaks, and power leaderboards. StudyOS does not rent or sell student data to any advertising agencies. All financial data for Pro upgrades is processed safely by third-party checkout partners.
+                  We use your information strictly to support personal progress, manage streaks, and power leaderboards. StudyOS does not rent or sell student data to any advertising agencies. All financial data for Pro upgrades is processed safely by third-party checkout partners. To keep Squad Study fair and prevent duplicate free-trial abuse in line with the Nigeria Data Protection Act (NDPA), we process minimal hashed anti-abuse signals (normalized email hashes, device ID hashes, and truncated IP subnet hashes retained for up to 30 days; raw IP addresses are never stored).
                 </p>
               </section>
               

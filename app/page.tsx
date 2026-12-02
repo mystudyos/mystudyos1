@@ -6,7 +6,7 @@ import { Home, Crown, User, ShieldCheck, MessageCircle, TrendingUp, Sun, Moon, L
 import { useTheme } from "next-themes"
 import { LandingView } from "@/components/landing-view"
 import { subscribeQuotaExceeded, resetQuotaExceededState } from "@/lib/quota"
-import { readCache } from "@/lib/cache"
+import { readCache, clearCache } from "@/lib/cache"
 import { createOrGetChatSession } from "@/lib/dm"
 import { ADMIN_EMAIL } from "@/lib/constants"
 import { auth } from "@/lib/firebase"
@@ -25,6 +25,15 @@ import {
 } from "@/lib/sss-config"
 import { type Survey } from "@/lib/surveys"
 import { useNotifications } from "@/hooks/use-notifications"
+import { getPendingSquadCode, setPendingSquadCode } from "@/lib/squad-client"
+import {
+  getSquadExamDisplayLabel,
+  SQUAD_STUDY_ENABLED,
+  type SquadSessionPublic,
+  type SquadStartResponse,
+  type SquadSubmitResponse,
+} from "@/lib/squad-types"
+import type { SquadRematchPreset } from "@/components/squad/squad-host-wizard"
 
 const AuthView = dynamic(() => import("@/components/auth-view").then((m) => m.AuthView))
 const DashboardView = dynamic(() => import("@/components/dashboard-view").then((m) => m.DashboardView))
@@ -53,6 +62,10 @@ const ProfileModal = dynamic(() => import("@/components/profile-modal").then((m)
 const GlobalChatView = dynamic(() => import("@/components/global-chat-view").then((m) => m.GlobalChatView))
 const SurveysView = dynamic(() => import("@/components/surveys-view").then((m) => m.SurveysView))
 const SurveyQuiz = dynamic(() => import("@/components/survey-quiz").then((m) => m.SurveyQuiz))
+const SquadHostWizard = dynamic(() => import("@/components/squad/squad-host-wizard").then((m) => m.SquadHostWizard))
+const SquadLobby = dynamic(() => import("@/components/squad/squad-lobby").then((m) => m.SquadLobby))
+const SquadExam = dynamic(() => import("@/components/squad/squad-exam").then((m) => m.SquadExam))
+const SquadResults = dynamic(() => import("@/components/squad/squad-results").then((m) => m.SquadResults))
 const NotificationPermissionDialog = dynamic(
   () => import("@/components/notification-permission-dialog").then((m) => m.NotificationPermissionDialog),
   { ssr: false }
@@ -85,6 +98,10 @@ type Screen =
   | "global-chat"
   | "surveys-list"
   | "survey-quiz"
+  | "squad-host"
+  | "squad-lobby"
+  | "squad-exam"
+  | "squad-results"
 
 interface QuizResults {
   subject: string
@@ -177,7 +194,11 @@ export default function StudyOSApp() {
   const [selectedTimeLimit, setSelectedTimeLimit] = useState<number>(60)
   const [quizResults, setQuizResults] = useState<QuizResults | null>(null)
   const [selectedQuizResult, setSelectedQuizResult] = useState<{ title: string, questions: Question[], answers: (number|null)[] } | null>(null)
-  const [reviewSource, setReviewSource] = useState<"history" | "result">("history")
+  const [reviewSource, setReviewSource] = useState<"history" | "result" | "squad-results">("history")
+  const [activeSquadSession, setActiveSquadSession] = useState<SquadSessionPublic | null>(null)
+  const [activeSquadStart, setActiveSquadStart] = useState<SquadStartResponse | null>(null)
+  const [activeSquadSubmit, setActiveSquadSubmit] = useState<SquadSubmitResponse | null>(null)
+  const [squadRematchPreset, setSquadRematchPreset] = useState<SquadRematchPreset | null>(null)
   const [activeAchievement, setActiveAchievement] = useState<{ title: string; streak: number } | null>(null)
   const unreadCount = useChatUnreadCount(user, stats)
   const [activeProfileUserId, setActiveProfileUserId] = useState<string | null>(null)
@@ -387,6 +408,12 @@ export default function StudyOSApp() {
   }
 
   const handleLogin = () => {
+    const pendingCode = getPendingSquadCode()
+    if (pendingCode && typeof window !== "undefined") {
+      setPendingSquadCode(null)
+      window.location.href = `/s/${encodeURIComponent(pendingCode)}`
+      return
+    }
     syncCategoryBeforeEnter()
     setScreen("app")
     setActiveTab("home")
@@ -799,6 +826,93 @@ export default function StudyOSApp() {
           </div>
         )}
 
+        {screen === "squad-host" && user && SQUAD_STUDY_ENABLED && (
+          <div className="flex-1 overflow-y-auto scrollbar-hide">
+            <SquadHostWizard
+              user={user}
+              defaultCategory={activeCategory}
+              initialPreset={squadRematchPreset}
+              onBack={goHome}
+              onGoToPro={() => {
+                setScreen("app")
+                setActiveTab("pro")
+              }}
+              onOpenLobby={(session) => {
+                setActiveSquadSession(session)
+                setActiveSquadStart(null)
+                setActiveSquadSubmit(null)
+                setScreen("squad-lobby")
+              }}
+            />
+          </div>
+        )}
+
+        {screen === "squad-lobby" && user && activeSquadSession && (
+          <div className="flex-1 overflow-y-auto scrollbar-hide">
+            <SquadLobby
+              user={user}
+              initialSession={activeSquadSession}
+              onBack={goHome}
+              onExamStarted={(updatedSession, startData) => {
+                setActiveSquadSession(updatedSession)
+                setActiveSquadStart(startData)
+                setScreen("squad-exam")
+              }}
+              onViewResults={(updatedSession) => {
+                setActiveSquadSession(updatedSession)
+                setScreen("squad-results")
+              }}
+            />
+          </div>
+        )}
+
+        {screen === "squad-exam" && user && activeSquadSession && activeSquadStart && (
+          <div className="flex-1 overflow-y-auto scrollbar-hide">
+            <SquadExam
+              user={user}
+              session={activeSquadSession}
+              startData={activeSquadStart}
+              onSubmitted={(res) => {
+                setActiveSquadSubmit(res)
+                if (res.achievementUnlocked) {
+                  setActiveAchievement(res.achievementUnlocked)
+                }
+                clearCache(`userStats_${user.uid}`)
+                refetchStats().catch(() => {})
+                setScreen("squad-results")
+              }}
+            />
+          </div>
+        )}
+
+        {screen === "squad-results" && user && activeSquadSession && (
+          <div className="flex-1 overflow-y-auto scrollbar-hide">
+            <SquadResults
+              user={user}
+              session={activeSquadSession}
+              submitResult={activeSquadSubmit}
+              onReviewAnswers={
+                activeSquadSubmit
+                  ? () => {
+                      setSelectedQuizResult({
+                        title: `Squad • ${getSquadExamDisplayLabel(activeSquadSession.examType)}`,
+                        questions: activeSquadSubmit.reviewQuestions,
+                        answers: activeSquadSubmit.answers,
+                      })
+                      setReviewSource("squad-results")
+                      setScreen("review")
+                    }
+                  : undefined
+              }
+              onHostRematch={(preset) => {
+                setSquadRematchPreset(preset)
+                setScreen("squad-host")
+              }}
+              onDone={goHome}
+            />
+          </div>
+        )}
+
         {screen === "review" && selectedQuizResult && (
           <div className="flex-1 overflow-y-auto scrollbar-hide">
             <ReviewQuizView
@@ -855,6 +969,14 @@ export default function StudyOSApp() {
                         setScreen("solidq-subject")
                       }
                     }}
+                    onStartSquadStudy={
+                      SQUAD_STUDY_ENABLED
+                        ? () => {
+                            setSquadRematchPreset(null)
+                            setScreen("squad-host")
+                          }
+                        : undefined
+                    }
                     onGoToPro={() => setActiveTab("pro")}
                     onOpenChat={() => setActiveTab("chat")}
                   />

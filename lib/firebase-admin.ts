@@ -1,4 +1,5 @@
 import { initializeApp, getApps, cert, type App, type ServiceAccount } from "firebase-admin/app"
+import { getAppCheck, type AppCheck } from "firebase-admin/app-check"
 import { getAuth, type Auth } from "firebase-admin/auth"
 import { getMessaging, type Messaging } from "firebase-admin/messaging"
 import { getFirestore, type Firestore } from "firebase-admin/firestore"
@@ -151,6 +152,17 @@ export function getAdminAuth(): Auth | null {
     return getAuth(app)
   } catch (err) {
     console.error("Error getting Auth instance:", err)
+    return null
+  }
+}
+
+export function getAdminAppCheck(): AppCheck | null {
+  const app = getFirebaseAdminApp()
+  if (!app) return null
+  try {
+    return getAppCheck(app)
+  } catch (err) {
+    console.error("Error getting AppCheck instance:", err)
     return null
   }
 }

@@ -14,11 +14,16 @@ import {
   X,
   MessageCircle,
   RotateCw,
+  Crown,
+  Play,
+  Users,
 } from "lucide-react"
 import { type User as FirebaseUser } from "firebase/auth"
 import { type UserStats } from "@/lib/user-stats"
 import { subscribeToUnreadCount } from "@/lib/chat"
 import { SSS_SUBJECTS } from "@/lib/sss-config"
+import { SQUAD_STUDY_ENABLED, SQUAD_FREE_HOST_LIMIT } from "@/lib/squad-types"
+import { fetchSquadUsageCached } from "@/lib/squad-client"
 
 const ProAnalyticsView = dynamic(
   () => import("./pro-analytics-view").then((mod) => mod.ProAnalyticsView),
@@ -31,6 +36,7 @@ interface DashboardViewProps {
   statsLoading: boolean
   onStartTraining?: () => void
   onStartSolidQ: () => void
+  onStartSquadStudy?: () => void
   onGoToPro: () => void
   onOpenChat: () => void
   category?: "JSS" | "SSS"
@@ -65,12 +71,26 @@ const SSS_DASHBOARD_SUBJECTS = SSS_SUBJECTS.map((s) => ({
   bg: s.bg,
 }))
 
-export function DashboardView({ user, stats, statsLoading, onStartTraining, onStartSolidQ, onGoToPro, onOpenChat, category = "JSS" }: DashboardViewProps) {
+export function DashboardView({ user, stats, statsLoading, onStartTraining, onStartSolidQ, onStartSquadStudy, onGoToPro, onOpenChat, category = "JSS" }: DashboardViewProps) {
   const isSSS = category === "SSS"
   const displayedSubjects = isSSS ? SSS_DASHBOARD_SUBJECTS : SUBJECTS
   const [isScrolledToRight, setIsScrolledToRight] = useState(false)
   const [showChangelog, setShowChangelog] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [freeHostsLeft, setFreeHostsLeft] = useState<number>(SQUAD_FREE_HOST_LIMIT)
+
+  useEffect(() => {
+    if (!SQUAD_STUDY_ENABLED || !user) return
+    let active = true
+    fetchSquadUsageCached(user)
+      .then((u) => {
+        if (active) setFreeHostsLeft(u.freeHostsRemaining)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [user?.uid])
 
   // Real-time unread badge
   useEffect(() => {
@@ -529,6 +549,55 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
             </div>
             <ChevronRight className="w-5 h-5 text-purple-200/80 shrink-0 relative" />
           </button>
+
+          {/* Squad Study Challenge Card (directly below Exam Practice, above Subjects) */}
+          {SQUAD_STUDY_ENABLED && onStartSquadStudy && (
+            <div className="mt-4">
+              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2.5">
+                Squad Challenge
+              </p>
+              <button
+                type="button"
+                onClick={onStartSquadStudy}
+                className="w-full relative rounded-2xl p-4 sm:p-5 text-left overflow-hidden active:scale-[0.98] transition-all duration-200 flex items-center justify-between gap-3 cursor-pointer"
+                style={{
+                  background: "linear-gradient(135deg, #2d9c92, #237f86)",
+                  border: "1px solid rgba(255, 255, 255, 0.22)",
+                  boxShadow: "0 4px 20px rgba(35, 127, 134, 0.22)",
+                }}
+              >
+                <div className="flex items-center gap-3.5 min-w-0 relative">
+                  <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5 text-white" strokeWidth={1.8} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm sm:text-base font-extrabold text-white leading-tight">
+                        Squad Study
+                      </p>
+                      {stats?.isPro ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/30">
+                          <Crown className="w-2.5 h-2.5" />
+                          Pro
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/18 text-white/95">
+                          {freeHostsLeft} free {freeHostsLeft === 1 ? "host" : "hosts"} left
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-white/80 mt-0.5 truncate">
+                      Live timed quiz with friends
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/20 border border-white/25 text-white text-xs font-extrabold uppercase tracking-wider">
+                  Play
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

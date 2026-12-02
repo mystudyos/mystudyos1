@@ -40,3 +40,40 @@ export async function initAnalytics() {
   if (!(await isSupported())) return null
   return getAnalytics(app)
 }
+
+let appCheckInstance: import("firebase/app-check").AppCheck | null = null
+
+export async function initAppCheck() {
+  if (typeof window === "undefined") return null
+  const siteKey = process.env.NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY
+  if (!siteKey) return null
+  if (appCheckInstance) return appCheckInstance
+
+  try {
+    const { initializeAppCheck, ReCaptchaV3Provider } = await import("firebase/app-check")
+    appCheckInstance = initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(siteKey),
+      isTokenAutoRefreshEnabled: true,
+    })
+    return appCheckInstance
+  } catch (err) {
+    console.warn("Firebase App Check initialization skipped:", err)
+    return null
+  }
+}
+
+export async function getAppCheckTokenString(): Promise<string | null> {
+  if (typeof window === "undefined") return null
+  const siteKey = process.env.NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY
+  if (!siteKey) return null
+
+  try {
+    const instance = await initAppCheck()
+    if (!instance) return null
+    const { getToken } = await import("firebase/app-check")
+    const result = await getToken(instance, false)
+    return result?.token || null
+  } catch {
+    return null
+  }
+}

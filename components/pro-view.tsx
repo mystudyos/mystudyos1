@@ -29,14 +29,14 @@ const FEATURES_FREE_SSS = [
 const FEATURES_PRO_JSS = [
   { text: "Everything in Free", active: true },
   { text: "Leaderboard identification", active: true },
-  { text: "Game Study Challenge", active: false },
+  { text: "Unlimited Squad Study hosting", active: true },
 ]
 
 const FEATURES_PRO_SSS = [
   { text: "Everything in Free", active: true },
   { text: "Leaderboard identification", active: true },
+  { text: "Unlimited Squad Study hosting", active: true },
   { text: "Theory explanation", active: false },
-  { text: "Game Study Challenge", active: false },
 ]
 
 interface ProViewProps {

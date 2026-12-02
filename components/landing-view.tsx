@@ -133,7 +133,7 @@ function LogoMarqueeSection({
           <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 sm:w-20 bg-linear-to-l from-slate-50/95 to-transparent" />
 
           <div
-            className="landing-marquee-track flex items-center w-max hover:[animation-play-state:paused]"
+            className="landing-marquee-track flex items-center w-max hover:paused"
             style={{ animationDuration: `${durationSeconds}s` }}
           >
             {[0, 1].map((halfIndex) => (
