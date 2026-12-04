@@ -19,6 +19,11 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://studyos1.online'),
   title: 'StudyOS - Modern Study Hub & Exam Prep for Student',
   description: 'Your premium responsive workspace for EXAM PREP. Practice anytime, anywhere.',
+  keywords: ['StudyOS', 'StudyOS1', 'StudyOS Online', 'StudyOS1 Online', 'StudyOS1.online', 'StudyOS1.online Exam Prep', 'StudyOS1.online Study Hub', 'StudyOS1.online Study Platform', 'StudyOS1.online Study Tools', 'StudyOS1.online Study Resources'],
+  authors: [{ name: 'StudyOS Team' }],
+  other: {
+    created: '2026-05-19 18:57:29 UTC',
+  },
   alternates: {
     canonical: '/',
   },
