@@ -35,21 +35,15 @@ service cloud.firestore {
           )
         )
         || (
-          // c) Owner updating their own document — core cumulative/streak stats must NEVER decrease, and ban status cannot be modified
+          // c) Owner updating their own document — core cumulative/streak stats must NEVER decrease, and server-managed fields cannot be modified
           request.auth.uid == userId
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isBanned', 'banReason'])
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isBanned', 'banReason', 'challengeQuota', 'challengeStats'])
           && request.resource.data.get('totalQuestions', 0) >= resource.data.get('totalQuestions', 0)
           && request.resource.data.get('totalCorrect', 0) >= resource.data.get('totalCorrect', 0)
           && request.resource.data.get('quizzesTaken', 0) >= resource.data.get('quizzesTaken', 0)
           && request.resource.data.get('currentStreak', 0) >= resource.data.get('currentStreak', 0)
           && request.resource.data.get('longestStreak', 0) >= resource.data.get('longestStreak', 0)
           && request.resource.data.get('achievements', []).size() >= resource.data.get('achievements', []).size()
-        )
-        || (
-          // d) Allow players to increment each other's score/accuracy/question stats during game challenge results
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalCorrect', 'totalQuestions', 'accuracy', 'updatedAt'])
-          && request.resource.data.get('totalQuestions', 0) >= resource.data.get('totalQuestions', 0)
-          && request.resource.data.get('totalCorrect', 0) >= resource.data.get('totalCorrect', 0)
         )
       );
       
@@ -60,9 +54,20 @@ service cloud.firestore {
       }
     }
 
-    // 2. Game Lobbies (New Challenge Mode)
+    // 2. Game Lobbies (Server-Authoritative Async Challenge Mode)
     match /gameLobbies/{lobbyId} {
-      allow read, write: if isAuth();
+      // Participants can read their active/completed matches; waiting lobbies are readable for matchmaking
+      allow read: if isAuth() && (
+        request.auth.uid in resource.data.playerIds
+        || resource.data.status == 'waiting'
+      );
+      // All mutations must pass through verified Next.js API routes (/api/challenge/*)
+      allow create, update, delete: if false;
+
+      // Hidden answer keys & explanations — strictly server-only via firebase-admin
+      match /serverState/{docId} {
+        allow read, write: if false;
+      }
     }
 
     // 3. Global Chat (Room Chat — Read-Only for Students, Admin-Only Post/Edit/Delete)

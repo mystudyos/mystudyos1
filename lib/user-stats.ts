@@ -50,6 +50,8 @@ export interface UserStats {
   lastSeen?: any             // serverTimestamp
   lastChatReadAt?: any       // serverTimestamp — last time user opened global chat
   surveyResults?: Record<string, { score: number; total: number; completedAt: string; answers: (number | null)[] }>
+  challengeQuota?: { date: string; count: number }
+  challengeStats?: { wins: number; losses: number; draws: number; matchesPlayed: number }
   fcmToken?: string | null
   fcmTokens?: string[]
 }
@@ -156,10 +158,33 @@ export function mergeProtectedStats(
   const resolvedSchool =
     incoming.schoolName || incoming.school || backup.schoolName || backup.school
 
+  const mergedChallengeStats =
+    incoming.challengeStats || backup.challengeStats
+      ? {
+          wins: Math.max(incoming.challengeStats?.wins || 0, backup.challengeStats?.wins || 0),
+          losses: Math.max(incoming.challengeStats?.losses || 0, backup.challengeStats?.losses || 0),
+          draws: Math.max(incoming.challengeStats?.draws || 0, backup.challengeStats?.draws || 0),
+          matchesPlayed: Math.max(
+            incoming.challengeStats?.matchesPlayed || 0,
+            backup.challengeStats?.matchesPlayed || 0
+          ),
+        }
+      : undefined
+
+  // Preserve freshest server challengeQuota (do not Math.max same-day count so waiting-lobby refunds sync properly)
+  const resolvedChallengeQuota =
+    incoming.challengeQuota && backup.challengeQuota
+      ? incoming.challengeQuota.date >= backup.challengeQuota.date
+        ? incoming.challengeQuota
+        : backup.challengeQuota
+      : incoming.challengeQuota || backup.challengeQuota
+
   return {
     ...backup,
     ...incoming,
     ...(resolvedSchool ? { school: resolvedSchool, schoolName: resolvedSchool } : {}),
+    ...(mergedChallengeStats ? { challengeStats: mergedChallengeStats } : {}),
+    ...(resolvedChallengeQuota ? { challengeQuota: resolvedChallengeQuota } : {}),
     totalQuestions,
     totalCorrect,
     quizzesTaken,

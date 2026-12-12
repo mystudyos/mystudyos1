@@ -7,6 +7,12 @@ import fs from "fs"
 import path from "path"
 
 let adminApp: App | null = null
+let adminHasCredentials = false
+
+export function hasAdminCredentials(): boolean {
+  getFirebaseAdminApp()
+  return adminHasCredentials || Boolean(process.env.GOOGLE_APPLICATION_CREDENTIALS)
+}
 
 function normalizePrivateKey(privateKey?: string): string | undefined {
   if (!privateKey) return undefined
@@ -58,6 +64,7 @@ export function getFirebaseAdminApp(): App | null {
           credential: cert(fileData),
           projectId: fileData.project_id || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
         })
+        adminHasCredentials = true
         console.log(
           `Successfully initialized using local service account file: ${serviceAccountFile}`
         )
@@ -77,6 +84,7 @@ export function getFirebaseAdminApp(): App | null {
         credential: cert(parsed),
         projectId: parsed.project_id || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
       })
+      adminHasCredentials = true
       return adminApp
     } catch (e) {
       console.error("Failed to parse FIREBASE_SERVICE_ACCOUNT_KEY:", e)
@@ -99,6 +107,7 @@ export function getFirebaseAdminApp(): App | null {
         }),
         projectId,
       })
+      adminHasCredentials = true
       return adminApp
     } catch (e) {
       console.error("Failed to initialize with environment credentials:", e)

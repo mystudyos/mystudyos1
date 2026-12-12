@@ -25,7 +25,13 @@ if (swApiKey) {
     const title = payload.data?.title || payload.notification?.title || 'StudyOS';
     const body = payload.data?.body || payload.notification?.body || 'You have a new message';
     const icon = payload.data?.icon || payload.notification?.icon || '/icon-192-removebg-preview.png';
-    const tag = payload.data?.tag || (payload.data?.chatId ? `dm-${payload.data.chatId}` : 'studyos-chat');
+    const tag =
+      payload.data?.tag ||
+      (payload.data?.lobbyId
+        ? `challenge-${payload.data.lobbyId}`
+        : payload.data?.chatId
+          ? `dm-${payload.data.chatId}`
+          : 'studyos-chat');
 
     const notificationOptions = {
       body: body,
@@ -38,6 +44,7 @@ if (swApiKey) {
       data: {
         url: payload.data?.url || '/?tab=chat',
         chatId: payload.data?.chatId || null,
+        lobbyId: payload.data?.lobbyId || null,
         type: payload.data?.type || 'chat',
         timestamp: Date.now()
       }
@@ -72,6 +79,7 @@ self.addEventListener('notificationclick', function(event) {
             type: 'FCM_NAVIGATE',
             url: targetUrl,
             chatId: notificationData.chatId,
+            lobbyId: notificationData.lobbyId || null,
             chatType: notificationData.type
           });
           return client.focus();
