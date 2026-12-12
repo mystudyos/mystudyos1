@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { type User as FirebaseUser } from "firebase/auth"
 import { type UserStats } from "@/lib/user-stats"
+import { isProForCategory } from "@/lib/pro-plans"
 import { subscribeToUnreadCount } from "@/lib/chat"
 import { SSS_SUBJECTS } from "@/lib/sss-config"
 import { SQUAD_STUDY_ENABLED, SQUAD_FREE_HOST_LIMIT } from "@/lib/squad-types"
@@ -73,6 +74,8 @@ const SSS_DASHBOARD_SUBJECTS = SSS_SUBJECTS.map((s) => ({
 
 export function DashboardView({ user, stats, statsLoading, onStartTraining, onStartSolidQ, onStartSquadStudy, onGoToPro, onOpenChat, category = "JSS" }: DashboardViewProps) {
   const isSSS = category === "SSS"
+  // Category-aware Pro: a JSS Pro plan must never unlock SSS features.
+  const proForCategory = isProForCategory(stats, category)
   const displayedSubjects = isSSS ? SSS_DASHBOARD_SUBJECTS : SUBJECTS
   const [isScrolledToRight, setIsScrolledToRight] = useState(false)
   const [showChangelog, setShowChangelog] = useState(false)
@@ -432,7 +435,7 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
       </div>
 
       {/* Pro upsell banner */}
-      {!stats?.isPro && (
+      {!proForCategory && (
         <div className="px-5 md:px-8 lg:px-10 mb-5">
           <div
           className="relative rounded-2xl p-4 overflow-hidden"
@@ -575,7 +578,7 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
                       <p className="text-sm sm:text-base font-extrabold text-white leading-tight">
                         Squad Study
                       </p>
-                      {stats?.isPro ? (
+                      {proForCategory ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/30">
                           <Crown className="w-2.5 h-2.5" />
                           Pro
@@ -671,9 +674,36 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
         </div>
       </div>
 
-      {/* Analytics & Insights (unlocked for all users) */}
+      {/* Analytics & Insights (Pro — per category) */}
       <div className="mt-8">
-        <ProAnalyticsView user={user} stats={stats} />
+        {proForCategory ? (
+          <ProAnalyticsView user={user} stats={stats} />
+        ) : (
+          <div className="px-5 md:px-8 lg:px-10">
+            <div
+              className="rounded-2xl p-5 flex flex-col items-center text-center gap-2"
+              style={{
+                background: "linear-gradient(135deg, oklch(0.35 0.14 295 / 0.6), oklch(0.28 0.12 240 / 0.6))",
+                border: "1px solid oklch(0.62 0.18 295 / 0.35)",
+              }}
+            >
+              <Crown className="w-6 h-6 text-amber-300" />
+              <p className="text-sm font-bold text-white">Advanced analytics &amp; insights</p>
+              <p className="text-xs text-white/80 max-w-xs">
+                {isProForCategory(stats, isSSS ? "JSS" : "SSS")
+                  ? `Your Pro covers ${isSSS ? "JSS" : "SSS"} only. Upgrade to ${category} Pro to unlock this.`
+                  : `Advanced analytics & insights is a ${category} Pro feature.`}
+              </p>
+              <button
+                onClick={onGoToPro}
+                className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-primary-foreground"
+                style={{ background: "linear-gradient(135deg, oklch(0.72 0.16 192), oklch(0.62 0.18 240))" }}
+              >
+                Upgrade to {category} Pro
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
     </div>

@@ -6,7 +6,7 @@ import {
   generateShortCode,
   getTodayUtcDateString,
   getTrialLedgerKeys,
-  isUserDocPro,
+  isUserProForSquad,
   logRiskSignal,
   sanitizeHostVisibleName,
   serializeParticipant,
@@ -229,7 +229,7 @@ export async function POST(req: NextRequest) {
       }
 
       const userData = userSnap.exists ? userSnap.data() || {} : {}
-      const isPro = isUserDocPro(userData, caller.email)
+      const isPro = await isUserProForSquad(caller.uid, userData, caller.email)
       const usageData = usageSnap.exists ? usageSnap.data() || {} : {}
       const uidHostedCount = Number(usageData.hostedCount) || 0
 

@@ -27,9 +27,13 @@ describe("StudyOS Challenge Guardrails, Security Rules & Bundle Isolation", () =
     assert.equal(rules.includes("Allow players to increment each other"), false)
     assert.match(
       rules,
-      /!request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasAny\(\['isBanned',\s*'banReason',\s*'challengeQuota',\s*'challengeStats'\]\)/
+      /!request\.resource\.data\.diff\(resource\.data\)\.affectedKeys\(\)\.hasAny\(\['isBanned',\s*'banReason',\s*'challengeQuota',\s*'challengeStats'[^\]]*\]\)/
     )
     assert.match(rules, /match \/users\/\{userId\}[\s\S]*?allow delete:\s*if false;/)
+
+    // 1b. Clients cannot write Pro fields; entitlements are server-write-only
+    assert.match(rules, /hasAny\(\[[^\]]*'isPro'[^\]]*\]\)/)
+    assert.match(rules, /match \/entitlements\/\{category\}[\s\S]*?allow write:\s*if false;/)
 
     // 2. gameLobbies locks client writes and restricts reads
     assert.match(

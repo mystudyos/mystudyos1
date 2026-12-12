@@ -5,7 +5,7 @@ import {
   checkFirestoreRateLimit,
   computeEffectiveStatus,
   isShortCodeFormatValid,
-  isUserDocPro,
+  isUserProForSquad,
   sanitizeHostVisibleName,
   serializeParticipant,
   serializeSessionPublic,
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
           : typeof userData.school === "string"
             ? userData.school
             : null
-      const isPro = isUserDocPro(userData, caller.email)
+      const isPro = await isUserProForSquad(caller.uid, userData, caller.email)
 
       const newParticipantData = {
         displayName,

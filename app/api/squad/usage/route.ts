@@ -4,7 +4,7 @@ import {
   computeFreeHostsRemaining,
   getTodayUtcDateString,
   getTrialLedgerKeys,
-  isUserDocPro,
+  isUserProForSquad,
   verifySquadCaller,
 } from "@/lib/squad-server"
 import {
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
       ...ledgerRefs.map((ref) => ref.get()),
     ])
 
-    const isPro = isUserDocPro(userSnap.data(), caller.email)
+    const isPro = await isUserProForSquad(caller.uid, userSnap.data(), caller.email)
     const usageData = usageSnap.exists ? usageSnap.data() || {} : {}
     const uidHostedCount = Number(usageData.hostedCount) || 0
 

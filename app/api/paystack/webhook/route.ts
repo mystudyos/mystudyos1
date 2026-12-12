@@ -2,6 +2,21 @@ import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
 import { getAdminFirestore } from "@/lib/firebase-admin"
 import { FieldValue } from "firebase-admin/firestore"
+import { PLANS, categoryFromAmount, isProCategory, type ProCategory } from "@/lib/pro-plans"
+import { writeEntitlement, syncLegacyProFields } from "@/lib/entitlements"
+
+/** Normalize the category the client put in metadata, falling back to amount. */
+function resolveCategory(
+  metadata: Record<string, any>,
+  amountNgn: number
+): ProCategory | null {
+  const raw =
+    metadata.category ||
+    metadata.custom_fields?.find((f: any) => f.variable_name === "category")?.value
+  const normalized = typeof raw === "string" ? raw.trim().toUpperCase() : raw
+  if (isProCategory(normalized)) return normalized
+  return categoryFromAmount(amountNgn)
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,18 +30,11 @@ export async function POST(req: NextRequest) {
     // 1. Validate Secret & Signature
     if (!signature || !secret) {
       console.warn("[Paystack Webhook] Missing signature")
-      return NextResponse.json(
-        { message: "Missing signature" },
-        { status: 400 }
-      )
+      return NextResponse.json({ message: "Missing signature" }, { status: 400 })
     }
 
     // 2. Verify HMAC SHA512 signature against raw request body
-    const hash = crypto
-      .createHmac("sha512", secret.trim())
-      .update(rawBody)
-      .digest("hex")
-
+    const hash = crypto.createHmac("sha512", secret.trim()).update(rawBody).digest("hex")
     if (hash !== signature) {
       console.error("[Paystack Webhook] Invalid signature verification failed")
       return NextResponse.json({ message: "Invalid signature" }, { status: 401 })
@@ -38,7 +46,7 @@ export async function POST(req: NextRequest) {
     if (event.event === "charge.success") {
       const data = event.data
       const metadata = data.metadata || {}
-      
+
       // Look up user UID from metadata fields
       let userUid =
         metadata.user_id ||
@@ -57,11 +65,27 @@ export async function POST(req: NextRequest) {
 
       const adminDb = getAdminFirestore()
       if (!adminDb) {
-        console.error("[Paystack Webhook]")
+        console.error("[Paystack Webhook] Firebase Admin Firestore not initialized")
         return NextResponse.json(
           { message: "Firebase Admin Firestore not initialized" },
           { status: 500 }
         )
+      }
+
+      if (!reference) {
+        console.warn("[Paystack Webhook] charge.success without a reference — ignored")
+        return NextResponse.json({ status: "success" }, { status: 200 })
+      }
+
+      // 3a. Idempotency — never double-process a reference (Paystack retries)
+      const paymentRef = adminDb.collection("payments").doc(reference)
+      const existingPayment = await paymentRef.get()
+      if (existingPayment.exists) {
+        const prevStatus = existingPayment.data()?.status
+        if (prevStatus === "success" || prevStatus === "amount_mismatch") {
+          console.log(`[Paystack Webhook] Reference ${reference} already processed (${prevStatus}) — skipped`)
+          return NextResponse.json({ status: "success" }, { status: 200 })
+        }
       }
 
       // If userUid wasn't in metadata, try finding by email in users collection
@@ -72,66 +96,87 @@ export async function POST(req: NextRequest) {
             .where("email", "==", customerEmail)
             .limit(1)
             .get()
-
-          if (!userSnap.empty) {
-            userUid = userSnap.docs[0].id
-          }
+          if (!userSnap.empty) userUid = userSnap.docs[0].id
         } catch (searchErr) {
           console.warn("[Paystack Webhook] Email lookup fallback failed:", searchErr)
         }
       }
 
-      if (userUid) {
-        // Compute Pro expiration: 90 days (3 months) for SSS (₦1,000) or 60 days (2 months) for JSS (₦500)
-        const categoryMeta =
-          metadata.category ||
-          metadata.custom_fields?.find((f: any) => f.variable_name === "category")?.value
-        const durationDays =
-          Number(metadata.duration_days) ||
-          (categoryMeta === "SSS" || amountPaid >= 1000 ? 90 : 60)
+      const category = resolveCategory(metadata, amountPaid)
 
-        const expiresAt = new Date()
-        expiresAt.setDate(expiresAt.getDate() + durationDays)
+      if (userUid && category) {
+        const expectedAmount = PLANS[category].amount
 
-        // Upgrade user document in Firestore
-        const userRef = adminDb.collection("users").doc(userUid)
-        await userRef.set(
+        // 3b. Amount must match the plan price for the category in metadata
+        if (amountPaid !== expectedAmount) {
+          console.error(
+            `[Paystack Webhook] Amount mismatch for ${reference}: paid ₦${amountPaid}, expected ₦${expectedAmount} for ${category}`
+          )
+          await paymentRef.set(
+            {
+              userId: userUid,
+              customerEmail: customerEmail || "",
+              amount: amountPaid,
+              expectedAmount,
+              category,
+              currency: data.currency || "NGN",
+              reference,
+              channel: data.channel || "card",
+              paidAt: data.paid_at || new Date().toISOString(),
+              status: "amount_mismatch",
+              flaggedReason: `Paid ₦${amountPaid} but ${category} Pro costs ₦${expectedAmount}`,
+              createdAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          )
+          return NextResponse.json({ status: "success" }, { status: 200 })
+        }
+
+        // 3c. Write the entitlement for THIS category only
+        const startedAt = new Date()
+        await writeEntitlement({
+          uid: userUid,
+          category,
+          amountPaid,
+          paystackReference: reference,
+          startedAt,
+        })
+
+        // 3d. Keep legacy compatibility fields + record payment history
+        await syncLegacyProFields(userUid)
+        await adminDb.collection("users").doc(userUid).set(
           {
-            isPro: true,
-            proExpiresAt: expiresAt.toISOString(),
-            proActivatedAt: new Date().toISOString(),
+            proActivatedAt: startedAt.toISOString(),
             lastPaymentReference: reference,
             lastPaymentAmount: amountPaid,
             updatedAt: FieldValue.serverTimestamp(),
           },
           { merge: true }
         )
-
-        // Log payment history
-        await adminDb
-          .collection("payments")
-          .doc(reference)
-          .set(
-            {
-              userId: userUid,
-              customerEmail: customerEmail || "",
-              amount: amountPaid,
-              currency: data.currency || "NGN",
-              reference,
-              channel: data.channel || "card",
-              paidAt: data.paid_at || new Date().toISOString(),
-              status: "success",
-              createdAt: FieldValue.serverTimestamp(),
-            },
-            { merge: true }
-          )
+        await paymentRef.set(
+          {
+            userId: userUid,
+            customerEmail: customerEmail || "",
+            amount: amountPaid,
+            category,
+            currency: data.currency || "NGN",
+            reference,
+            channel: data.channel || "card",
+            paidAt: data.paid_at || new Date().toISOString(),
+            status: "success",
+            createdAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
 
         console.log(
-          `[Paystack Webhook] Upgraded user ${userUid} (${customerEmail}) to Pro. Ref: ${reference}`
+          `[Paystack Webhook] Granted ${category} Pro to ${userUid} (${customerEmail}). Ref: ${reference}`
         )
       } else {
         console.warn(
-          `[Paystack Webhook] Payment succeeded (${reference}) but no user ID could be identified.`
+          `[Paystack Webhook] Payment succeeded (${reference}) but ${
+            !userUid ? "no user ID could be identified" : "the paid category was undeterminable"
+          }.`
         )
       }
     }
@@ -146,4 +191,3 @@ export async function POST(req: NextRequest) {
     )
   }
 }
-

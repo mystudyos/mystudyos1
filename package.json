@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "STUDYOS_TEST_MOCK_ADMIN=1 node --import ./tests/register.mjs --test tests/*.test.ts"
+    "test": "STUDYOS_TEST_MOCK_ADMIN=1 node --import ./tests/register.mjs --test tests/*.test.ts",
+    "migrate:entitlements": "node --import ./tests/register.mjs scripts/migrate-entitlements.ts"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",

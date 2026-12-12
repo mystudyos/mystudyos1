@@ -25,6 +25,7 @@ import {
 } from "@/lib/sss-config"
 import { type Survey } from "@/lib/surveys"
 import { useNotifications } from "@/hooks/use-notifications"
+import { isProForCategory } from "@/lib/pro-plans"
 import { getPendingSquadCode, setPendingSquadCode } from "@/lib/squad-client"
 import {
   getSquadExamDisplayLabel,
@@ -685,7 +686,7 @@ export default function StudyOSApp() {
           <div className="flex-1 overflow-y-auto scrollbar-hide">
             <SSSExamPicker
               mode="solidq"
-              isPro={Boolean(stats?.isPro)}
+              isPro={isProForCategory(stats, "SSS")}
               onSelect={(examType, paperType) => {
                 setSssExamType(examType)
                 setSssPaperType(paperType)
@@ -987,7 +988,7 @@ export default function StudyOSApp() {
                 <div className="flex-1 overflow-y-auto scrollbar-hide">
                   <ProView 
                     user={user} 
-                    isPro={stats?.isPro || false} 
+                    isPro={isProForCategory(stats, activeCategory)} 
                     onUpgradeSuccess={refetchStats}
                     category={activeCategory}
                   />

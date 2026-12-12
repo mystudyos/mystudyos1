@@ -3,6 +3,8 @@ import { NextRequest } from "next/server"
 import { FieldValue, Timestamp, type Firestore } from "firebase-admin/firestore"
 import { getAdminAuth, getAdminAppCheck, getAdminFirestore } from "./firebase-admin"
 import { ADMIN_EMAIL } from "./constants"
+import { hasPro } from "./entitlements"
+import { type ProCategory } from "./pro-plans"
 import {
   SQUAD_FREE_HOST_LIMIT,
   SQUAD_JOIN_GRACE_MIN,
@@ -206,6 +208,10 @@ export async function tryVerifyOptionalCaller(req: NextRequest): Promise<Verifie
  * Server-authoritative Pro check directly from users/{uid}.
  * Never trusts client-side Pro flags.
  */
+/**
+ * @deprecated Category-blind legacy check. Kept only for reference — do NOT use
+ * for access decisions. Use `isUserProForSquad` (category-aware) instead.
+ */
 export function isUserDocPro(data: Record<string, any> | undefined, email?: string): boolean {
   if (email && email.toLowerCase() === ADMIN_EMAIL) return true
   if (!data) return false
@@ -218,6 +224,22 @@ export function isUserDocPro(data: Record<string, any> | undefined, email?: stri
     }
   }
   return true
+}
+
+/**
+ * SERVER-AUTHORITATIVE, category-aware Pro check for Squad Study hosting.
+ * Squad is cross-category, so we gate on the host's own profile category via
+ * the per-category entitlement (hasPro). Never trusts a client-side Pro flag.
+ */
+export async function isUserProForSquad(
+  uid: string,
+  data: Record<string, any> | undefined,
+  email?: string
+): Promise<boolean> {
+  if (email && email.toLowerCase() === ADMIN_EMAIL) return true
+  if (data && typeof data.email === "string" && data.email.toLowerCase() === ADMIN_EMAIL) return true
+  const category: ProCategory = data?.category === "SSS" ? "SSS" : "JSS"
+  return hasPro(uid, category, data || {})
 }
 
 export function tsToIso(value: any): string {

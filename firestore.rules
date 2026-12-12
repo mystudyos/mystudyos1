@@ -37,7 +37,7 @@ service cloud.firestore {
         || (
           // c) Owner updating their own document — core cumulative/streak stats must NEVER decrease, and server-managed fields cannot be modified
           request.auth.uid == userId
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isBanned', 'banReason', 'challengeQuota', 'challengeStats'])
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isBanned', 'banReason', 'challengeQuota', 'challengeStats', 'isPro', 'proExpiresAt', 'proActivatedAt', 'lastPaymentReference', 'lastPaymentAmount'])
           && request.resource.data.get('totalQuestions', 0) >= resource.data.get('totalQuestions', 0)
           && request.resource.data.get('totalCorrect', 0) >= resource.data.get('totalCorrect', 0)
           && request.resource.data.get('quizzesTaken', 0) >= resource.data.get('quizzesTaken', 0)
@@ -51,6 +51,13 @@ service cloud.firestore {
       match /quizResults/{resultId} {
         allow read, create: if isAuth() && request.auth.uid == userId;
         allow update, delete: if false;
+      }
+
+      // Pro entitlements — per category (JSS/SSS). Written ONLY by the server
+      // (admin SDK: Paystack webhook / migration). Owner may read their own.
+      match /entitlements/{category} {
+        allow read: if isAuth() && (request.auth.uid == userId || isAdmin());
+        allow write: if false;
       }
     }
 

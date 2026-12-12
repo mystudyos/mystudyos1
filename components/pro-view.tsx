@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { Check, Zap, BarChart2, MessageCircle, Gamepad2, Loader2, Shield, Crown, Lock } from "lucide-react"
 import type { User as FirebaseUser } from "firebase/auth"
-import { upgradeUserToPro } from "@/lib/user-stats"
 import { toast } from "react-toastify"
 
 const FEATURES_FREE_JSS = [
@@ -80,20 +79,22 @@ export function ProView({ user, isPro, onUpgradeSuccess, category = "JSS" }: Pro
             { display_name: "Category", variable_name: "category", value: isSSS ? "SSS" : "JSS" },
           ]
         },
-        onSuccess: async (transaction: any) => {
+        onSuccess: async () => {
+          // Pro is granted server-side by the Paystack webhook as a per-category
+          // entitlement. There is no client-side Pro write — give the webhook a
+          // moment, then refresh to reflect the new access.
           try {
-            await upgradeUserToPro(user.uid, durationDays)
             toast.success(
               <div>
-                <div className="font-bold">Welcome to StudyOS Pro! 🎉</div>
-                <div className="text-xs opacity-80 mt-0.5">You're now a Pro student!</div>
+                <div className="font-bold">Payment received! 🎉</div>
+                <div className="text-xs opacity-80 mt-0.5">
+                  Activating your {isSSS ? "SSS" : "JSS"} Pro — this can take a few seconds.
+                </div>
               </div>,
               { autoClose: 5000 }
             )
+            setTimeout(() => onUpgradeSuccess(), 2500)
             onUpgradeSuccess()
-          } catch (error) {
-            console.error("Failed to upgrade user", error)
-            toast.error("Payment received but upgrade failed. Please contact support.")
           } finally {
             setIsLoading(false)
           }

@@ -55,6 +55,7 @@ import {
 } from "@/lib/constants"
 import { fetchPendingSchools, approveSchool, rejectSchool, type SchoolDoc } from "@/lib/schools"
 import { SquadAdminPanel } from "@/components/squad/squad-admin-panel"
+import { ProEntitlementsPanel } from "@/components/admin/pro-entitlements-panel"
 import { toast } from "react-toastify"
 
 interface AdminDashboardProps {
@@ -480,6 +481,8 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
             <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Pro</div>
           </div>
         </div>
+
+        <ProEntitlementsPanel user={user} />
 
         {/* North Star Growth & Streak Metrics */}
         <div className="grid grid-cols-3 gap-3 mt-3">

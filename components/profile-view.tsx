@@ -25,6 +25,7 @@ import {
 import AvatarPicker from "./avatar-picker"
 import { type User as FirebaseUser } from "firebase/auth"
 import { type UserStats, updateUserCategory, updateUserSchool } from "@/lib/user-stats"
+import { isProForCategory } from "@/lib/pro-plans"
 import { subscribeToUnreadCount } from "@/lib/chat"
 import { SURVEYS } from "@/lib/surveys"
 import { fetchApprovedSchools } from "@/lib/schools"
@@ -207,11 +208,11 @@ export function ProfileView({ user, stats, statsLoading, onLogout, onShowLegal, 
         <h2 className="text-lg font-bold text-foreground">{displayName}</h2>
         <p className="text-sm text-muted-foreground">{email}</p>
         <span className={`mt-2 text-[10px] font-semibold uppercase tracking-widest px-3 py-1 rounded-full ${
-          stats?.isPro 
+          isProForCategory(stats, stats?.category === "SSS" ? "SSS" : "JSS")
             ? "bg-amber-500/15 text-amber-400" 
             : "bg-primary/15 text-primary"
         }`}>
-          {stats?.isPro ? "Pro Plan" : "Free Plan"}
+          {isProForCategory(stats, stats?.category === "SSS" ? "SSS" : "JSS") ? "Pro Plan" : "Free Plan"}
         </span>
       </div>
 

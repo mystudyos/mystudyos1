@@ -21,6 +21,7 @@ import { type User as FirebaseUser } from "firebase/auth"
 import { readCache, writeCache, clearCache, clearCachePrefix } from "./cache"
 import { ADMIN_EMAIL } from "./constants"
 import { reportFirestoreError } from "./quota"
+import { type Entitlement, type ProCategory } from "./pro-plans"
 
 // ─── Firestore document shape: users/{uid} ───
 export interface UserStats {
@@ -52,6 +53,10 @@ export interface UserStats {
   surveyResults?: Record<string, { score: number; total: number; completedAt: string; answers: (number | null)[] }>
   challengeQuota?: { date: string; count: number }
   challengeStats?: { wins: number; losses: number; draws: number; matchesPlayed: number }
+  /** Amount (NGN) of the last successful payment — used only for the legacy category fallback. */
+  lastPaymentAmount?: number
+  /** Per-category Pro entitlements (owner-readable). Access is decided server-side via hasPro(). */
+  entitlements?: Partial<Record<ProCategory, Entitlement>>
   fcmToken?: string | null
   fcmTokens?: string[]
 }
@@ -302,6 +307,27 @@ export async function ensureUserStats(
 }
 
 /**
+ * Fetch the current user's per-category Pro entitlements (owner-readable only).
+ * Used purely for client display; server gates use hasPro() in lib/entitlements.ts.
+ */
+export async function fetchUserEntitlements(
+  uid: string
+): Promise<Partial<Record<ProCategory, Entitlement>>> {
+  const result: Partial<Record<ProCategory, Entitlement>> = {}
+  try {
+    const snap = await getDocs(collection(db, "users", uid, "entitlements"))
+    snap.forEach((d) => {
+      if (d.id === "JSS" || d.id === "SSS") {
+        result[d.id] = d.data() as Entitlement
+      }
+    })
+  } catch (err) {
+    console.warn("Failed to fetch entitlements:", err)
+  }
+  return result
+}
+
+/**
  * Fetch the user's aggregated stats from Firestore.
  * Uses persistent local storage fallback when network is unstable or weak,
  * and never triggers destructive re-fetches or overwrites.
@@ -350,6 +376,12 @@ export async function fetchUserStats(uid: string): Promise<UserStats | null> {
       }
     }
     
+    // Attach per-category entitlements for category-aware Pro display
+    try {
+      const ents = await fetchUserEntitlements(uid)
+      if (Object.keys(ents).length > 0) data.entitlements = ents
+    } catch {}
+
     // Cache user stats in session cache (5 mins) and local backup (365 days)
     writeCache<UserStats>(cacheKey, data, "session", 5 * 60 * 1000)
     writeCache<UserStats>(cacheKeyBackup, data, "local", 365 * 24 * 60 * 60 * 1000)
@@ -787,25 +819,9 @@ export async function fetchAllStudents(): Promise<(UserStats & { uid: string })[
 }
 
 /**
- * Upgrade a user to Pro status (60 days for JSS, 90 days for SSS).
- */
-export async function upgradeUserToPro(uid: string, durationDays = 60): Promise<void> {
-  if (typeof window !== "undefined" && !navigator.onLine) return
-  const ref = doc(db, "users", uid)
-  
-  const expiresAt = new Date()
-  expiresAt.setDate(expiresAt.getDate() + durationDays)
-
-  await updateDoc(ref, {
-    isPro: true,
-    proExpiresAt: expiresAt.toISOString(),
-    updatedAt: serverTimestamp(),
-  })
-  try { clearCache(`userStats_${uid}`); clearCachePrefix("leaderboard_") } catch {}
-}
-
-/**
- * Update the user's last seen timestamp for presence tracking.
+ * Pro is granted ONLY by the server (Paystack webhook / admin migration) via
+ * per-category entitlements. There is deliberately NO client-side Pro write:
+ * a client flag must never be able to unlock access.
  */
 export async function updateUserPresence(uid: string): Promise<void> {
   if (typeof window !== "undefined" && !navigator.onLine) return
@@ -878,15 +894,23 @@ export function subscribeToUserStats(
   const cacheKey = `userStats_${uid}`
   const cacheKeyBackup = `userStats_backup_${uid}`
 
+  let entitlementsLoaded = false
   return onSnapshot(
     ref,
-    (snap) => {
+    async (snap) => {
       const currentBackup = readCache<UserStats>(cacheKeyBackup, "local")
       if (snap.exists()) {
         const rawData = snap.data({ serverTimestamps: "estimate" }) as UserStats
         const data = mergeProtectedStats(rawData, currentBackup)
         if (data.email === ADMIN_EMAIL) {
           data.isPro = true
+        }
+        if (!entitlementsLoaded) {
+          entitlementsLoaded = true
+          try {
+            const ents = await fetchUserEntitlements(uid)
+            if (Object.keys(ents).length > 0) data.entitlements = ents
+          } catch {}
         }
         // Save to session and persistent backup cache
         writeCache<UserStats>(cacheKey, data, "session", 5 * 60 * 1000)
