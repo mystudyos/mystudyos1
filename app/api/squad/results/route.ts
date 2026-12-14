@@ -7,7 +7,7 @@ import {
   sortSquadLeaderboard,
   verifySquadCaller,
 } from "@/lib/squad-server"
-import type { SquadResultsResponse } from "@/lib/squad-types"
+import type { SquadReviewQuestion, SquadResultsResponse } from "@/lib/squad-types"
 
 export const runtime = "nodejs"
 
@@ -28,6 +28,7 @@ export async function GET(req: NextRequest) {
 
     const url = new URL(req.url)
     const sessionId = (url.searchParams.get("sessionId") || "").trim()
+    const includeQuestions = url.searchParams.get("includeQuestions") === "1"
     if (!sessionId) {
       return NextResponse.json({ error: "sessionId is required." }, { status: 400 })
     }
@@ -77,11 +78,30 @@ export async function GET(req: NextRequest) {
       participants: leaderboard,
     })
 
-    const response: SquadResultsResponse = {
+    let reviewQuestions: SquadReviewQuestion[] | undefined
+    if (includeQuestions && mySnap.exists && mySnap.data()?.status === "submitted") {
+      const qSnap = await sessionRef.collection("private").doc("questions").get()
+      const rawQuestions = qSnap.exists ? (qSnap.data()?.questions as any[]) : null
+      if (Array.isArray(rawQuestions) && rawQuestions.length > 0) {
+        reviewQuestions = rawQuestions.map((q) => ({
+          id: String(q.id || ""),
+          subject: String(q.subject || ""),
+          topic: String(q.topic || "General"),
+          question: String(q.question || ""),
+          options: Array.isArray(q.options) ? q.options : [],
+          usesLatex: Boolean(q.usesLatex),
+          correctIndex: Number(q.correctIndex) || 0,
+          explanation: typeof q.explanation === "string" ? q.explanation : undefined,
+        }))
+      }
+    }
+
+    const response: SquadResultsResponse & { reviewQuestions?: SquadReviewQuestion[] } = {
       session: sessionPublic,
       leaderboard,
       allSubmitted,
       serverNow: new Date(nowMs).toISOString(),
+      ...(reviewQuestions ? { reviewQuestions } : {}),
     }
 
     return NextResponse.json(response)

@@ -11,7 +11,7 @@ interface HistoryViewProps {
   onSelectResult: (result: QuizResult & { id: string }) => void
 }
 
-export function HistoryView({ user, onBack }: HistoryViewProps) {
+export function HistoryView({ user, onBack, onSelectResult }: HistoryViewProps) {
   const [history, setHistory] = useState<(QuizResult & { id: string })[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -93,9 +93,11 @@ export function HistoryView({ user, onBack }: HistoryViewProps) {
           </div>
         ) : (
           history.map((item) => (
-            <div
+            <button
               key={item.id}
-              className="w-full glass rounded-2xl p-5 border border-white/5"
+              type="button"
+              onClick={() => onSelectResult(item)}
+              className="w-full text-left glass rounded-2xl p-5 border border-white/5 cursor-pointer active:scale-[0.99] transition-transform"
             >
               <div className="flex items-start justify-between mb-4">
                 <div>
@@ -118,7 +120,7 @@ export function HistoryView({ user, onBack }: HistoryViewProps) {
                   </div>
                 </div>
               </div>
-            </div>
+            </button>
           ))
         )}
       </div>

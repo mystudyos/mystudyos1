@@ -10,6 +10,7 @@ import {
   AlertCircle,
 } from "lucide-react"
 import { QuizStartWarning } from "./quiz-start-warning"
+import { ExamCalculator } from "./exam-calculator"
 import { MathText } from "./math-text"
 import {
   getSSSSubjectByKey,
@@ -385,6 +386,7 @@ export function SSSSolidQuiz({
       {showStartWarning && (
         <QuizStartWarning onConfirm={() => setShowStartWarning(false)} />
       )}
+      {!showStartWarning && !submitted && <ExamCalculator />}
       {/* Sticky Header */}
       <div className="sticky top-0 z-30 glass-strong">
         <div className="flex items-center justify-between gap-2 px-5 pt-12 lg:pt-6 pb-3 max-w-2xl mx-auto w-full">

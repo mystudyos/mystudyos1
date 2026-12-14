@@ -589,6 +589,16 @@ export async function recordSquadResultToUserStats(
       return null
     }
 
+    const reviewQuestions = questions.map((q) => ({
+      id: q.id,
+      subject: q.subject,
+      topic: q.topic || "General",
+      question: q.question,
+      options: q.options,
+      correctIndex: q.correctIndex,
+      usesLatex: Boolean(q.usesLatex),
+    }))
+
     tx.set(resultDocRef, {
       score,
       total,
@@ -597,6 +607,7 @@ export async function recordSquadResultToUserStats(
       answeredAt: FieldValue.serverTimestamp(),
       timeTakenSeconds: Math.max(1, Math.round(timeTakenSec)),
       details,
+      reviewQuestions,
       mode: "exam",
       source: "squad",
       squadSessionId: sessionId,

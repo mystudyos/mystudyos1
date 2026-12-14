@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react"
 import { toast } from "react-toastify"
+import { ExamCalculator } from "@/components/exam-calculator"
 import { MathText } from "@/components/math-text"
 import { getSSSSubjectByKey, type SSSSubjectKey } from "@/lib/sss-config"
 import { SUBJECTS, type SubjectKey } from "@/lib/question-types"
@@ -188,7 +189,8 @@ export function SquadExam({
   const activeSubject = getSubjectDisplayName(q.subject, session.level)
 
   return (
-    <div className="flex flex-col min-h-full pb-10">
+    <div className="flex flex-col min-h-full pb-[max(3.5rem,env(safe-area-inset-bottom))]">
+      {!submitting && <ExamCalculator />}
       {/* Sticky Header + Small Squad Banner */}
       <div className="sticky top-0 z-30 glass-strong">
         <div className="px-5 pt-3 pb-1.5 max-w-2xl mx-auto w-full flex items-center justify-center">

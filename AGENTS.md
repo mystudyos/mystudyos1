@@ -22,7 +22,10 @@ User statistics (`totalQuestions`, `totalCorrect`, `accuracy`, `quizzesTaken`, `
 ## 4. Theme & Performance Standards
 - **Light Mode Default**: The application defaults to **Light Mode** (`defaultTheme="light"`, `enableSystem={false}`), and the Auth screen (`AuthView`) must always render in Light Mode. The theme toggle icon (`Sun` / `Moon`) remains accessible on the Dashboard.
 - **Code Splitting**: Heavy views and question bank consumers (`TrainingQuiz`, `SolidQuiz`, `AdminDashboard`, `ProAnalyticsView`, etc.) must be dynamically imported (`next/dynamic`) so they never block First Contentful Paint (FCP), Largest Contentful Paint (LCP), or Total Blocking Time (TBT).
+- **Standalone Route Scroll Containers**: Because `app/globals.css` locks `html, body` (`height: 100%; overflow: hidden; position: fixed;`), every standalone Next.js App Router page outside `app/page.tsx` (e.g., `/s/[code]`, `/privacy`, `/terms`) MUST wrap its root in `h-dvh w-full overflow-y-auto overflow-x-hidden overscroll-y-contain` (never bare `min-h-dvh`) so regular mobile and desktop browsers can scroll.
 
 ## 5. Git Workflow (`git pull` Before `git push`)
 - Always run `git pull` before `git push` to synchronize any remote commits on GitHub (`mystudyos`) and prevent merge conflicts or rejected pushes.
+- **Windows TLS Backend**: If `git pull`/`git push` fails on Windows with `schannel: SEC_E_UNTRUSTED_ROOT`, retry with `git -c http.sslBackend=openssl` (strict TLS verification; never disable SSL verification).
+- **Pre-Deploy Secret Check**: Before running `vercel --prod`, confirm required server secrets (`FIREBASE_SERVICE_ACCOUNT_KEY`, `SQUAD_HMAC_SECRET`) are configured on Vercel Production (`vercel env ls production`).
 

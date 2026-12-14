@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react"
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock, AlertTriangle } from "lucide-react"
 import { QuizStartWarning } from "./quiz-start-warning"
+import { ExamCalculator } from "./exam-calculator"
 import { MathText } from "./math-text"
 import { type SubjectKey, getSubjectByKey, getQuestionsForSubject, shuffleArray } from "@/lib/question-types"
 import type { Question } from "@/lib/question-types"
@@ -194,6 +195,7 @@ export function SolidQuiz({ subjectKey, questionCount, timeLimit, onBack, onComp
   return (
     <div className="flex flex-col min-h-full pb-10">
       {showStartWarning && <QuizStartWarning onConfirm={() => setShowStartWarning(false)} />}
+      {!showStartWarning && !submitted && <ExamCalculator />}
       {/* Sticky Header */}
       <div className="sticky top-0 z-30 glass-strong">
         <div className="flex items-center justify-between gap-2 px-5 pt-12 lg:pt-6 pb-3 max-w-2xl mx-auto w-full">

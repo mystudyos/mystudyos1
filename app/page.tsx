@@ -14,7 +14,12 @@ import { onAuthStateChanged, signOut, type User as FirebaseUser } from "firebase
 import { useUserStats } from "@/hooks/use-user-stats"
 import { useChatUnreadCount } from "@/hooks/use-chat-unread-count"
 import { useNetworkStatus } from "@/hooks/use-network-status"
-import { recordQuizResult, updateUserPresence, ensureUserStats } from "@/lib/user-stats"
+import {
+  recordQuizResult,
+  updateUserPresence,
+  ensureUserStats,
+  type QuizResult as StoredQuizResult,
+} from "@/lib/user-stats"
 import type { SubjectKey } from "@/lib/question-types"
 import type { Question } from "@/lib/question-types"
 import {
@@ -26,10 +31,11 @@ import {
 import { type Survey } from "@/lib/surveys"
 import { useNotifications } from "@/hooks/use-notifications"
 import { isProForCategory } from "@/lib/pro-plans"
-import { getPendingSquadCode, setPendingSquadCode } from "@/lib/squad-client"
+import { getPendingSquadCode, setPendingSquadCode, squadFetch } from "@/lib/squad-client"
 import {
   getSquadExamDisplayLabel,
   SQUAD_STUDY_ENABLED,
+  type SquadReviewQuestion,
   type SquadSessionPublic,
   type SquadStartResponse,
   type SquadSubmitResponse,
@@ -194,7 +200,13 @@ export default function StudyOSApp() {
   const [selectedQuestionCount, setSelectedQuestionCount] = useState<number>(100)
   const [selectedTimeLimit, setSelectedTimeLimit] = useState<number>(60)
   const [quizResults, setQuizResults] = useState<QuizResults | null>(null)
-  const [selectedQuizResult, setSelectedQuizResult] = useState<{ title: string, questions: Question[], answers: (number|null)[] } | null>(null)
+  const [selectedQuizResult, setSelectedQuizResult] = useState<{
+    title: string
+    questions: Question[]
+    answers: (number | null)[]
+    historyDetails?: StoredQuizResult["details"]
+    scoreSummary?: { score: number; total: number; accuracy: number }
+  } | null>(null)
   const [reviewSource, setReviewSource] = useState<"history" | "result" | "squad-results">("history")
   const [activeSquadSession, setActiveSquadSession] = useState<SquadSessionPublic | null>(null)
   const [activeSquadStart, setActiveSquadStart] = useState<SquadStartResponse | null>(null)
@@ -452,13 +464,18 @@ export default function StudyOSApp() {
           id: q.id,
           subject: q.subject,
           correct: q.correctIndex,
+          topic: q.topic,
+          question: q.question,
+          options: q.options,
+          usesLatex: q.usesLatex,
         }))
         const result = await recordQuizResult(
           user.uid,
           formattedQuestions,
           results.answers,
           0, // timeTakenSeconds
-          results.mode === "training"
+          results.mode === "training",
+          results.subject
         )
         if (result) setActiveAchievement(result)
         await refetchStats()
@@ -468,7 +485,76 @@ export default function StudyOSApp() {
     }
   }
 
-  const handleSelectHistoryResult = (result: any) => {}
+  const handleSelectHistoryResult = async (result: StoredQuizResult & { id: string }) => {
+    const title =
+      result.title ||
+      (result.source === "squad"
+        ? `Squad • ${result.subjects.join(", ")}`
+        : result.subjects.join(", ") || "Quiz Review")
+    const answers = (result.details || []).map((d) =>
+      typeof d.selectedOption === "number" ? d.selectedOption : null
+    )
+    const scoreSummary = {
+      score: result.score,
+      total: result.total,
+      accuracy: result.accuracy,
+    }
+
+    if (Array.isArray(result.reviewQuestions) && result.reviewQuestions.length > 0) {
+      const questions: Question[] = result.reviewQuestions.map((q) => ({
+        id: q.id,
+        subject: q.subject,
+        topic: q.topic || "General",
+        question: q.question,
+        options: q.options,
+        correctIndex: q.correctIndex,
+        usesLatex: Boolean(q.usesLatex),
+      }))
+      setSelectedQuizResult({ title, questions, answers, scoreSummary })
+      setReviewSource("history")
+      setScreen("review")
+      return
+    }
+
+    if (result.squadSessionId && user) {
+      try {
+        const res = await squadFetch<{ reviewQuestions?: SquadReviewQuestion[] }>(
+          `/api/squad/results?sessionId=${encodeURIComponent(result.squadSessionId)}&includeQuestions=1`,
+          user
+        )
+        if (Array.isArray(res.reviewQuestions) && res.reviewQuestions.length > 0) {
+          const questions: Question[] = res.reviewQuestions.map((q) => ({
+            id: q.id,
+            subject: q.subject,
+            topic: q.topic || "General",
+            question: q.question,
+            options: q.options,
+            correctIndex: q.correctIndex,
+            explanation: q.explanation,
+            usesLatex: Boolean(q.usesLatex),
+          }))
+          setSelectedQuizResult({ title, questions, answers, scoreSummary })
+          setReviewSource("history")
+          setScreen("review")
+          return
+        }
+      } catch {
+        // Silently fall through to stored Firestore details breakdown
+      }
+    }
+
+    if (Array.isArray(result.details) && result.details.length > 0) {
+      setSelectedQuizResult({
+        title,
+        questions: [],
+        answers,
+        historyDetails: result.details,
+        scoreSummary,
+      })
+      setReviewSource("history")
+      setScreen("review")
+    }
+  }
 
   const showSidebar = user && screen !== "landing" && screen !== "auth" && screen !== "school-selection" && screen !== "banned"
 
@@ -920,6 +1006,8 @@ export default function StudyOSApp() {
               quizTitle={selectedQuizResult.title}
               questions={selectedQuizResult.questions}
               userAnswers={selectedQuizResult.answers}
+              historyDetails={selectedQuizResult.historyDetails}
+              scoreSummary={selectedQuizResult.scoreSummary}
               onBack={() => setScreen(reviewSource)}
             />
           </div>

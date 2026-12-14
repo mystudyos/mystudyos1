@@ -157,18 +157,24 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
     }
   }
 
+  const scrollShellClass =
+    "h-dvh w-full overflow-y-auto overflow-x-hidden overscroll-y-contain"
+  const touchScrollStyle = { WebkitOverflowScrolling: "touch" as const }
+
   if (!SQUAD_STUDY_ENABLED) {
     return (
-      <div className="min-h-dvh mesh-bg flex items-center justify-center p-5">
-        <div className="max-w-sm w-full glass rounded-3xl p-6 border border-border text-center space-y-4">
-          <h1 className="text-xl font-bold text-foreground">Squad Study Unavailable</h1>
-          <button
-            type="button"
-            onClick={() => router.push("/")}
-            className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm cursor-pointer"
-          >
-            Join StudyOS
-          </button>
+      <div className={`${scrollShellClass} mesh-bg`} style={touchScrollStyle}>
+        <div className="min-h-full flex items-center justify-center p-5">
+          <div className="max-w-sm w-full glass rounded-3xl p-6 border border-border text-center space-y-4">
+            <h1 className="text-xl font-bold text-foreground">Squad Study Unavailable</h1>
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm cursor-pointer"
+            >
+              Join StudyOS
+            </button>
+          </div>
         </div>
       </div>
     )
@@ -176,7 +182,7 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
 
   if (stage === "auth") {
     return (
-      <div className="min-h-dvh bg-white">
+      <div className={`${scrollShellClass} bg-white`} style={touchScrollStyle}>
         <AuthView
           initialMode="signin"
           onBackToLanding={() => setStage("landing")}
@@ -194,7 +200,7 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
 
   if (stage === "lobby" && user && session) {
     return (
-      <div className="min-h-dvh mesh-bg">
+      <div className={`${scrollShellClass} mesh-bg`} style={touchScrollStyle}>
         <SquadLobby
           user={user}
           initialSession={session}
@@ -215,7 +221,7 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
 
   if (stage === "exam" && user && session && startData) {
     return (
-      <div className="min-h-dvh mesh-bg">
+      <div className={`${scrollShellClass} mesh-bg`} style={touchScrollStyle}>
         <SquadExam
           user={user}
           session={session}
@@ -232,7 +238,7 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
 
   if (stage === "review" && submitResult && session) {
     return (
-      <div className="min-h-dvh mesh-bg">
+      <div className={`${scrollShellClass} mesh-bg`} style={touchScrollStyle}>
         <ReviewQuizView
           quizTitle={`Squad • ${getSquadExamDisplayLabel(session.examType)}`}
           questions={submitResult.reviewQuestions}
@@ -245,7 +251,7 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
 
   if (stage === "results" && user && session) {
     return (
-      <div className="min-h-dvh mesh-bg">
+      <div className={`${scrollShellClass} mesh-bg`} style={touchScrollStyle}>
         <SquadResults
           user={user}
           session={session}
@@ -263,7 +269,7 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
 
   if (stage === "rematch" && user) {
     return (
-      <div className="min-h-dvh mesh-bg">
+      <div className={`${scrollShellClass} mesh-bg`} style={touchScrollStyle}>
         <SquadHostWizard
           user={user}
           defaultCategory={rematchPreset?.level || "SSS"}
@@ -281,12 +287,14 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
   // Loading Skeleton
   if (loading) {
     return (
-      <div className="min-h-dvh mesh-bg flex items-center justify-center p-5">
-        <div className="max-w-md w-full glass rounded-3xl p-6 border border-border space-y-4">
-          <div className="h-6 w-32 rounded-lg bg-muted animate-pulse" />
-          <div className="h-8 w-56 rounded-lg bg-muted animate-pulse" />
-          <div className="h-20 rounded-2xl bg-muted/60 animate-pulse" />
-          <div className="h-12 rounded-2xl bg-muted animate-pulse" />
+      <div className={`${scrollShellClass} mesh-bg`} style={touchScrollStyle}>
+        <div className="min-h-full flex items-center justify-center p-5">
+          <div className="max-w-md w-full glass rounded-3xl p-6 border border-border space-y-4">
+            <div className="h-6 w-32 rounded-lg bg-muted animate-pulse" />
+            <div className="h-8 w-56 rounded-lg bg-muted animate-pulse" />
+            <div className="h-20 rounded-2xl bg-muted/60 animate-pulse" />
+            <div className="h-12 rounded-2xl bg-muted animate-pulse" />
+          </div>
         </div>
       </div>
     )
@@ -301,20 +309,22 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
         ? "The host cancelled this Squad Study invite."
         : "This invite link is no longer open for new players."
     return (
-      <div className="min-h-dvh mesh-bg flex items-center justify-center p-5">
-        <div className="max-w-sm w-full glass rounded-3xl p-6 border border-border text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto">
-            <AlertCircle className="w-7 h-7" />
+      <div className={`${scrollShellClass} mesh-bg`} style={touchScrollStyle}>
+        <div className="min-h-full flex items-center justify-center p-5">
+          <div className="max-w-sm w-full glass rounded-3xl p-6 border border-border text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto">
+              <AlertCircle className="w-7 h-7" />
+            </div>
+            <h1 className="text-xl font-bold text-foreground">{title}</h1>
+            <p className="text-sm text-muted-foreground">{subtitle}</p>
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm shadow-lg shadow-primary/20 cursor-pointer"
+            >
+              Join StudyOS
+            </button>
           </div>
-          <h1 className="text-xl font-bold text-foreground">{title}</h1>
-          <p className="text-sm text-muted-foreground">{subtitle}</p>
-          <button
-            type="button"
-            onClick={() => router.push("/")}
-            className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm shadow-lg shadow-primary/20 cursor-pointer"
-          >
-            Join StudyOS
-          </button>
         </div>
       </div>
     )
@@ -323,8 +333,9 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
   const slotsLeft = Math.max(0, session.maxParticipants - session.participantCount)
 
   return (
-    <div className="min-h-dvh mesh-bg flex items-center justify-center p-4 sm:p-6">
-      <div className="max-w-md w-full glass rounded-3xl p-6 border border-border shadow-xl space-y-5">
+    <div className={`${scrollShellClass} mesh-bg`} style={touchScrollStyle}>
+      <div className="min-h-full flex items-center justify-center p-4 sm:p-6">
+        <div className="max-w-md w-full glass rounded-3xl p-6 border border-border shadow-xl space-y-5">
         {isOffline && (
           <div className="rounded-xl bg-amber-500/15 border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2">
             <WifiOff className="w-4 h-4 shrink-0" />
@@ -460,6 +471,7 @@ export function SquadLinkClient({ code, initialSession }: SquadLinkClientProps) 
           onClose={() => setShowShare(false)}
         />
       )}
+      </div>
     </div>
   )
 }

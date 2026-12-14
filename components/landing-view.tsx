@@ -760,6 +760,24 @@ export function LandingView({
           </div>
         </div>
       </footer>
+
+      {/* Floating WhatsApp Community Group Button */}
+      <a
+        href="https://chat.whatsapp.com/D6hqM5QdGy9APgOsoQLKiZ"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Join StudyOS WhatsApp Group"
+        title="Join StudyOS WhatsApp Group"
+        className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 w-13 h-13 sm:w-14 sm:h-14 rounded-full overflow-hidden shadow-[0_8px_24px_rgba(37,211,102,0.42)] ring-2 ring-white/95 hover:scale-105 active:scale-95 transition-transform duration-200 bg-[#25D366]"
+      >
+        <Image
+          src="/images.webp"
+          alt="Join StudyOS WhatsApp Group"
+          width={64}
+          height={64}
+          className="w-full h-full object-cover scale-[1.2]"
+        />
+      </a>
     </div>
   )
 }

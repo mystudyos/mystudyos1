@@ -61,6 +61,16 @@ export interface UserStats {
   fcmTokens?: string[]
 }
 
+export interface QuizReviewSnapshot {
+  id: string
+  subject: string
+  topic?: string
+  question: string
+  options: string[]
+  correctIndex: number
+  usesLatex?: boolean
+}
+
 // ─── Sub-collection: users/{uid}/quizResults/{docId} ───
 export interface QuizResult {
   score: number
@@ -69,6 +79,11 @@ export interface QuizResult {
   subjects: string[]
   answeredAt: unknown        // serverTimestamp
   timeTakenSeconds: number
+  mode?: string
+  title?: string
+  source?: string
+  squadSessionId?: string
+  reviewQuestions?: QuizReviewSnapshot[]
   details: {
     questionId: string
     subject: string
@@ -403,10 +418,15 @@ export async function recordQuizResult(
     id: string
     subject: string
     correct: number // correct option index
+    topic?: string
+    question?: string
+    options?: string[]
+    usesLatex?: boolean
   }[],
   selectedOptions: (number | null)[],
   timeTakenSeconds: number,
-  isTraining: boolean = false
+  isTraining: boolean = false,
+  title?: string
 ): Promise<{ title: string; streak: number } | null> {
   // Never queue offline writes that could conflict and wipe live data on sync
   if (typeof window !== "undefined" && !navigator.onLine) {
@@ -456,6 +476,22 @@ export async function recordQuizResult(
     return null
   }
 
+  // Build optional compact question review snapshot for Activity History preview
+  const hasReviewData = questions.every(
+    (q) => typeof q.question === "string" && Array.isArray(q.options) && q.options.length > 0
+  )
+  const reviewQuestions: QuizReviewSnapshot[] | undefined = hasReviewData
+    ? questions.map((q) => ({
+        id: q.id,
+        subject: q.subject,
+        topic: q.topic || "General",
+        question: q.question || "",
+        options: q.options || [],
+        correctIndex: q.correct,
+        usesLatex: Boolean(q.usesLatex),
+      }))
+    : undefined
+
   // --- Append quiz result to subcollection ---
   const resultsCol = collection(db, "users", uid, "quizResults")
   await addDoc(resultsCol, {
@@ -467,6 +503,8 @@ export async function recordQuizResult(
     timeTakenSeconds,
     details,
     mode: isTraining ? "training" : "exam",
+    ...(title ? { title } : {}),
+    ...(reviewQuestions ? { reviewQuestions } : {}),
   } satisfies QuizResult & { mode: string })
 
   // Leaderboard logic: Training Mode gives 0 points to the 'totalCorrect' count
