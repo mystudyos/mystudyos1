@@ -55,7 +55,6 @@ import {
 } from "@/lib/constants"
 import { fetchPendingSchools, approveSchool, rejectSchool, type SchoolDoc } from "@/lib/schools"
 import { SquadAdminPanel } from "@/components/squad/squad-admin-panel"
-import { ProEntitlementsPanel } from "@/components/admin/pro-entitlements-panel"
 import { toast } from "react-toastify"
 
 interface AdminDashboardProps {
@@ -437,94 +436,91 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
 
   return (
     <div ref={containerRef} className="flex flex-col min-h-screen bg-background pb-12 relative">
-      {/* Header */}
-      <div className="sticky top-0 z-30 bg-background/90 backdrop-blur-md border-b border-border/80 px-5 pt-8 pb-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <button onClick={onBack} className="p-2.5 rounded-2xl bg-card border border-border/80 hover:bg-muted text-foreground transition-all active:scale-95 shadow-xs cursor-pointer">
+      {/* Compact Sticky Header + Search */}
+      <div className="sticky top-0 z-30 bg-background/95 backdrop-blur-md border-b border-border/80 px-5 pt-6 pb-4">
+        <div className="flex items-center justify-between gap-3 mb-3.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <button onClick={onBack} className="p-2.5 rounded-2xl bg-card border border-border/80 hover:bg-muted text-foreground transition-all active:scale-95 shadow-xs cursor-pointer shrink-0">
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-black tracking-tight text-foreground">Admin Center</h1>
-              </div>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-black opacity-80">System Management</p>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl font-black tracking-tight text-foreground truncate">Admin Center</h1>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-black opacity-80 truncate">System Management</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 self-start sm:self-center px-4 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+          <div className="flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
             <Circle className="w-2 h-2 fill-emerald-500 text-emerald-500 animate-pulse" />
-            <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">Live Session</span>
-          </div>
-        </div>
-
-        {/* Quick Stats */}
-        <div className="grid grid-cols-3 gap-3">
-          <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
-            <div className="flex items-center gap-2 mb-1">
-              <Users className="w-3.5 h-3.5 text-muted-foreground" />
-              <span className="text-base font-bold text-foreground">{stats.total}</span>
-            </div>
-            <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Students</div>
-          </div>
-          <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
-            <div className="flex items-center gap-2 mb-1">
-              <Circle className="w-3.5 h-3.5 text-emerald-500 fill-emerald-500/20" />
-              <span className="text-base font-bold text-foreground">{stats.active}</span>
-            </div>
-            <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Online</div>
-          </div>
-          <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
-            <div className="flex items-center gap-2 mb-1">
-              <Crown className="w-3.5 h-3.5 text-amber-500" />
-              <span className="text-base font-bold text-foreground">{stats.pro}</span>
-            </div>
-            <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Pro</div>
-          </div>
-        </div>
-
-        <ProEntitlementsPanel user={user} />
-
-        {/* North Star Growth & Streak Metrics */}
-        <div className="grid grid-cols-3 gap-3 mt-3">
-          <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
-            <div className="flex items-center gap-2 mb-1">
-              <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-              <span className="text-base font-bold text-foreground">{stats.momGrowth}%</span>
-            </div>
-            <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">MoM Growth</div>
-          </div>
-
-          <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
-            <div className="flex items-center gap-2 mb-1">
-              <Flame className="w-3.5 h-3.5 text-orange-500" />
-              <span className="text-base font-bold text-foreground">{stats.weeklyStreaks}</span>
-            </div>
-            <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Weekly Streaks</div>
-          </div>
-
-          <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
-            <div className="flex items-center gap-2 mb-1">
-              <Calendar className="w-3.5 h-3.5 text-primary" />
-              <span className="text-base font-bold text-foreground">{stats.monthlyStreaks}</span>
-            </div>
-            <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Monthly Streaks</div>
+            <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">Live</span>
           </div>
         </div>
 
         {/* Search */}
-        <div className="relative mt-5">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input 
             type="text"
             placeholder="Search name, email, or school..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-card border border-border/80 text-foreground placeholder:text-muted-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-xs transition-colors"
+            className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-card border border-border/80 text-foreground placeholder:text-muted-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-xs transition-colors"
           />
         </div>
       </div>
 
-      <div className="px-6 py-6 space-y-6">
+      <div className="px-5 py-5 space-y-6">
+        {/* Quick Stats & Growth Metrics */}
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-3">
+            <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
+              <div className="flex items-center gap-2 mb-1">
+                <Users className="w-3.5 h-3.5 text-muted-foreground" />
+                <span className="text-base font-bold text-foreground">{stats.total}</span>
+              </div>
+              <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Students</div>
+            </div>
+            <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
+              <div className="flex items-center gap-2 mb-1">
+                <Circle className="w-3.5 h-3.5 text-emerald-500 fill-emerald-500/20" />
+                <span className="text-base font-bold text-foreground">{stats.active}</span>
+              </div>
+              <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Online</div>
+            </div>
+            <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
+              <div className="flex items-center gap-2 mb-1">
+                <Crown className="w-3.5 h-3.5 text-amber-500" />
+                <span className="text-base font-bold text-foreground">{stats.pro}</span>
+              </div>
+              <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Pro</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
+              <div className="flex items-center gap-2 mb-1">
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+                <span className="text-base font-bold text-foreground">{stats.momGrowth}%</span>
+              </div>
+              <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">MoM Growth</div>
+            </div>
+
+            <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
+              <div className="flex items-center gap-2 mb-1">
+                <Flame className="w-3.5 h-3.5 text-orange-500" />
+                <span className="text-base font-bold text-foreground">{stats.weeklyStreaks}</span>
+              </div>
+              <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Weekly Streaks</div>
+            </div>
+
+            <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
+              <div className="flex items-center gap-2 mb-1">
+                <Calendar className="w-3.5 h-3.5 text-primary" />
+                <span className="text-base font-bold text-foreground">{stats.monthlyStreaks}</span>
+              </div>
+              <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Monthly Streaks</div>
+            </div>
+          </div>
+        </div>
+
         {/* Squad Study Admin Overview (Section 10 — Additions only) */}
         <SquadAdminPanel user={user} />
 
