@@ -9,7 +9,6 @@ const FEATURES_FREE_JSS = [
   "Exam Practice (Solid Question) mode",
   "All BECE subjects",
   "Basic progress tracking",
-  "StudyOS AI",
   "Advanced analytics & insights",
   "Performance comparisons",
   "Priority support",
@@ -19,7 +18,6 @@ const FEATURES_FREE_SSS = [
   "Exam Practice (Solid Question) mode",
   "All SSS subjects (WAEC, NECO & JAMB)",
   "Basic progress tracking",
-  "StudyOS AI",
   "Advanced analytics & insights",
   "Performance comparisons",
   "Priority support",
@@ -254,7 +252,7 @@ export function ProView({ user, isPro, onUpgradeSuccess, category = "JSS" }: Pro
       </div>
 
       <p className="text-center uppercase text-xs font-bold text-muted-foreground mt-4">
-        Secure Payment
+        Secured Payment
       </p>
     </div>
   )

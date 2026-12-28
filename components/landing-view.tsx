@@ -480,10 +480,10 @@ export function LandingView({
                 Categories
               </h2>
               <div className="flex flex-wrap items-center gap-6 sm:gap-10 text-base sm:text-base font-bold text-slate-600">
-                <p className="hover:text-primary transition-colors text-base">
+                <p className="hover:text-primary transition-colors text-sm">
                   JSS1-3 (BECE Prep)
                 </p>
-                <p className="hover:text-primary transition-colors text-base">
+                <p className="hover:text-primary transition-colors text-sm">
                   SSS1-3 (JAMB, WAEC, NECO and Post-UTME)
                 </p>
               </div>

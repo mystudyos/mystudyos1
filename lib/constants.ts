@@ -92,7 +92,22 @@ Admin Team
 StudyOS.`
 })
 
-export type MessageType = "unconfirmed_school" | "welcome" | "celebration"
+export const PRO_APPRECIATION_TEMPLATE = (studentName: string) => ({
+  subject: "Thank You for Upgrading to StudyOS Pro! 👑",
+  body: `Hi ${studentName},
+
+Thank you for subscribing to StudyOS Pro! We truly appreciate your trust and support.
+
+Your Pro access is now active, unlocking your Pro badge and full access to Pro features across StudyOS to help you prepare smarter and stay ahead.
+
+Thank you for being part of the StudyOS community. Keep practicing, keep pushing, and we wish you every success in your exams!
+
+Warm regards,
+Admin Team
+StudyOS.`
+})
+
+export type MessageType = "unconfirmed_school" | "welcome" | "celebration" | "pro_appreciation"
 
 export const MESSAGE_OPTIONS: {
   type: MessageType
@@ -125,5 +140,13 @@ export const MESSAGE_OPTIONS: {
     color: "text-purple-600 dark:text-purple-400",
     bgColor: "bg-purple-500/10",
     borderColor: "border-purple-500/30",
+  },
+  {
+    type: "pro_appreciation",
+    label: "Pro Appreciation",
+    description: "Thank a student for subscribing to Pro",
+    color: "text-amber-600 dark:text-amber-400",
+    bgColor: "bg-amber-500/10",
+    borderColor: "border-amber-500/30",
   },
 ]

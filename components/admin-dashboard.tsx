@@ -50,6 +50,7 @@ import {
   UNCONFIRMED_SCHOOL_TEMPLATE, 
   WELCOME_MESSAGE_TEMPLATE, 
   CELEBRATION_MESSAGE_TEMPLATE, 
+  PRO_APPRECIATION_TEMPLATE,
   MESSAGE_OPTIONS, 
   type MessageType 
 } from "@/lib/constants"
@@ -76,6 +77,7 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
   const [search, setSearch] = useState("")
   const [openMailMenu, setOpenMailMenu] = useState<string | null>(null)
   const [mailComposer, setMailComposer] = useState<MailComposerState | null>(null)
+  const [showProUsersModal, setShowProUsersModal] = useState(false)
   const [sendingMail, setSendingMail] = useState(false)
   const [banningUid, setBanningUid] = useState<string | null>(null)
   const mailMenuRef = useRef<HTMLDivElement>(null)
@@ -119,6 +121,15 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
       containerRef.current.scrollTo({ top: 0, behavior: "smooth" })
     }
   }
+
+  useEffect(() => {
+    if (!showProUsersModal) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowProUsersModal(false)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [showProUsersModal])
 
   const loadData = async () => {
     setLoading(true)
@@ -219,6 +230,9 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
       case "celebration":
         template = CELEBRATION_MESSAGE_TEMPLATE(name)
         break
+      case "pro_appreciation":
+        template = PRO_APPRECIATION_TEMPLATE(name)
+        break
     }
 
     setMailComposer({
@@ -246,7 +260,7 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
     setSendingMail(true)
     try {
       await dispatchStudentEmail(to, subject, body)
-      toast.success(`Email sent to ${to} via ${SUPPORT_HOST_EMAIL}`)
+      toast.success("Email Sent")
       setMailComposer(null)
     } catch (err) {
       console.error(err)
@@ -414,10 +428,18 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
     return (s.currentStreak || 0) >= 30 || ((s.currentStreak || 0) >= 1 && (activityMs >= nowMs - MONTH_MS || (s.currentStreak || 0) > 0))
   }).length
 
+  const proStudents = students
+    .filter((s) => s.isPro)
+    .sort((a, b) => {
+      const bAct = toMillisSafe((b as any).proActivatedAt) || toMillisSafe(b.updatedAt) || toMillisSafe(b.createdAt)
+      const aAct = toMillisSafe((a as any).proActivatedAt) || toMillisSafe(a.updatedAt) || toMillisSafe(a.createdAt)
+      return bAct - aAct
+    })
+
   const stats = {
     total: students.length,
     active: students.filter(s => s.lastSeen && (nowMs - toMillisSafe(s.lastSeen)) < 300000).length,
-    pro: students.filter(s => s.isPro).length,
+    pro: proStudents.length,
     momGrowth,
     weeklyStreaks,
     monthlyStreaks,
@@ -485,13 +507,18 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
               </div>
               <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Online</div>
             </div>
-            <div className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setShowProUsersModal(true)}
+              aria-label="View Pro subscribers list"
+              className="bg-card text-card-foreground rounded-2xl p-3 border border-border/80 hover:border-amber-500/50 hover:bg-amber-500/5 active:scale-[0.98] shadow-xs text-left transition-all cursor-pointer"
+            >
               <div className="flex items-center gap-2 mb-1">
                 <Crown className="w-3.5 h-3.5 text-amber-500" />
                 <span className="text-base font-bold text-foreground">{stats.pro}</span>
               </div>
               <div className="text-[9px] text-muted-foreground font-bold uppercase tracking-tight truncate">Pro</div>
-            </div>
+            </button>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
@@ -771,7 +798,11 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
                             className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-muted/80 transition-colors border-b border-border/40 last:border-b-0 cursor-pointer"
                           >
                             <div className={`w-8 h-8 rounded-lg ${option.bgColor} border ${option.borderColor} flex items-center justify-center shrink-0`}>
-                              <Mail className={`w-4 h-4 ${option.color}`} />
+                              {option.type === "pro_appreciation" ? (
+                                <Crown className={`w-4 h-4 ${option.color}`} />
+                              ) : (
+                                <Mail className={`w-4 h-4 ${option.color}`} />
+                              )}
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className={`text-xs font-bold uppercase tracking-wider ${option.color}`}>{option.label}</div>
@@ -913,8 +944,146 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
           document.body
         )}
 
+      {/* Pro Subscribers Scrollable Dialog */}
+      {showProUsersModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-100 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] animate-in fade-in duration-200"
+            onClick={() => setShowProUsersModal(false)}
+          >
+            <div
+              className="w-full max-w-lg h-[min(78dvh,640px)] flex flex-col rounded-3xl bg-card border border-border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Fixed Dialog Header */}
+              <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border/70">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-foreground truncate">Pro Subscribers</h3>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/25 text-[10px] font-black text-amber-600 dark:text-amber-400 tabular-nums shrink-0">
+                        {proStudents.length}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      Active Pro users on StudyOS
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowProUsersModal(false)}
+                  aria-label="Close dialog"
+                  className="w-8 h-8 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Non-Shrinking Scrollable List */}
+              <div
+                className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-4 sm:p-5 space-y-3"
+                style={{ WebkitOverflowScrolling: "touch" }}
+              >
+                {loading ? (
+                  <div className="h-full flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                    <Loader2 className="w-6 h-6 animate-spin" />
+                    <span className="text-xs font-medium">Loading Pro users...</span>
+                  </div>
+                ) : proStudents.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center px-4">
+                    <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-3">
+                      <Crown className="w-6 h-6 text-amber-500/70" />
+                    </div>
+                    <p className="text-sm font-bold text-foreground">No Pro Subscribers Yet</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                       Subscribers will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  proStudents.map((student) => {
+                    const expiryMs = student.proExpiresAt ? Date.parse(student.proExpiresAt) : Number.NaN
+                    const expiryLabel = Number.isFinite(expiryMs)
+                      ? new Date(expiryMs).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })
+                      : null
+
+                    return (
+                      <div
+                        key={student.uid}
+                        className="rounded-2xl bg-muted/40 border border-border/70 p-3.5 flex items-center gap-3"
+                      >
+                        <div className="w-11 h-11 rounded-xl bg-muted border border-border/60 flex items-center justify-center overflow-hidden shrink-0">
+                          {student.photoURL ? (
+                            <img
+                              src={student.photoURL}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-base font-black text-primary">
+                              {(student.displayName || "S").charAt(0).toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs sm:text-sm font-bold text-foreground truncate">
+                              {student.displayName || "Unknown Student"}
+                            </p>
+                            {student.category && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[9px] font-black uppercase tracking-wider shrink-0">
+                                {student.category}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                            {student.email || "No email"}
+                          </p>
+                          <div className="flex items-center gap-2 flex-wrap mt-1 text-[10px] text-muted-foreground">
+                            <span className="truncate max-w-44 font-medium text-foreground/75">
+                              {student.school || "Unconfirmed"}
+                            </span>
+                            {expiryLabel && (
+                              <>
+                                <span>•</span>
+                                <span className="shrink-0">Exp {expiryLabel}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {student.email && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowProUsersModal(false)
+                              openTemplateComposer("pro_appreciation", student)
+                            }}
+                            title="Send Pro Mail"
+                            className="shrink-0 px-2.5 py-2 rounded-xl bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/25 text-amber-600 dark:text-amber-400 text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Mail</span>
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
       {/* Scroll to Top Button */}
-      {showScrollTop && !mailComposer && (
+      {showScrollTop && !mailComposer && !showProUsersModal && (
         <button
           onClick={handleScrollToTop}
           className="fixed bottom-24 sm:bottom-8 right-6 sm:right-8 z-50 p-3 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hover:scale-110 active:scale-95 transition-all duration-200 flex items-center justify-center cursor-pointer animate-in fade-in zoom-in-75"
