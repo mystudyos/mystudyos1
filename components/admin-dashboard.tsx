@@ -288,11 +288,11 @@ export function AdminDashboard({ user, onBack }: AdminDashboardProps) {
             "Important Account Action: StudyOS Access Suspended",
             cleanBody
           )
-          toast.success(`User banned and suspension email sent via ${SUPPORT_HOST_EMAIL}`)
+          toast.success("User banned and suspension email sent ")
         } catch (mailErr) {
           console.error(mailErr)
           const mailMessage = mailErr instanceof Error ? mailErr.message : "Mail delivery failed"
-          toast.warning(`User banned, but suspension email failed: ${mailMessage}`)
+          toast.warning("User banned, but suspension email failed")
         }
       } else {
         toast.success("User banned (no email address on file)")

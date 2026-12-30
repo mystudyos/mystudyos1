@@ -136,14 +136,14 @@ export function ProfileView({ user, stats, statsLoading, onLogout, onShowLegal, 
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        throw new Error(data?.error || "Could not send feedback.")
+        throw new Error(data?.error || "Couldn't send feedback.")
       }
-      toast.success("Thank you! Your feedback has been sent.")
+      toast.success("Thank you!")
       setFeedbackMessage("")
       setFeedbackTopic("bug")
       setShowFeedbackModal(false)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not send feedback."
+      const msg = err instanceof Error ? err.message : "Couldn't send feedback."
       toast.error(msg)
     } finally {
       setSendingFeedback(false)
@@ -647,7 +647,7 @@ export function ProfileView({ user, stats, statsLoading, onLogout, onShowLegal, 
                     disabled={sendingFeedback}
                     value={feedbackMessage}
                     onChange={(e) => setFeedbackMessage(e.target.value)}
-                    placeholder="Share a bug, fix, or anything Stud..."
+                    placeholder="Share a bug, fix, or anything..."
                     className="w-full min-h-32 px-3.5 py-2.5 rounded-2xl bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground/60 leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/25 resize-y disabled:opacity-60"
                   />
                 </div>
@@ -676,7 +676,7 @@ export function ProfileView({ user, stats, statsLoading, onLogout, onShowLegal, 
                   ) : (
                     <>
                       <Send className="w-3.5 h-3.5" />
-                      Send Feedback
+                      Send
                     </>
                   )}
                 </button>
