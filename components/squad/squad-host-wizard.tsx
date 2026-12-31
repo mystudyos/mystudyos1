@@ -104,6 +104,14 @@ export function SquadHostWizard({
   const [loadingUsage, setLoadingUsage] = useState(true)
   const [sendingVerify, setSendingVerify] = useState(false)
   const [checkingVerify, setCheckingVerify] = useState(false)
+  const [useAltEmailMode, setUseAltEmailMode] = useState(false)
+  const [altEmailInput, setAltEmailInput] = useState("")
+  const [altCodeSentTo, setAltCodeSentTo] = useState<string | null>(null)
+  const [altOtpInput, setAltOtpInput] = useState("")
+  const [sendingAltOtp, setSendingAltOtp] = useState(false)
+  const [confirmingAltOtp, setConfirmingAltOtp] = useState(false)
+  const [serverOffsetMs, setServerOffsetMs] = useState(0)
+  const [nowTick, setNowTick] = useState(() => Date.now())
 
   const scopedPreset =
     initialPreset && initialPreset.level === defaultCategory ? initialPreset : null
@@ -151,6 +159,10 @@ export function SquadHostWizard({
     try {
       const data = await fetchSquadUsageCached(user, force)
       setUsage(data)
+      const srv = Date.parse(data.serverNow)
+      if (Number.isFinite(srv)) {
+        setServerOffsetMs(srv - Date.now())
+      }
     } catch (err) {
       console.error(err)
       toast.error("Could not check host quota.")
@@ -158,6 +170,23 @@ export function SquadHostWizard({
       setLoadingUsage(false)
     }
   }
+
+  useEffect(() => {
+    if (!usage || usage.isPro || usage.freeHostsRemaining > 0 || !usage.freeCycleResetAt) return
+    const resetMs = Date.parse(usage.freeCycleResetAt)
+    if (!Number.isFinite(resetMs)) return
+    let reloaded = false
+    const id = setInterval(() => {
+      const now = Date.now()
+      setNowTick(now)
+      if (!reloaded && now + serverOffsetMs >= resetMs) {
+        reloaded = true
+        clearSquadUsageCache(user.uid)
+        void loadUsage(true)
+      }
+    }, 1000)
+    return () => clearInterval(id)
+  }, [usage?.isPro, usage?.freeHostsRemaining, usage?.freeCycleResetAt, serverOffsetMs, user.uid])
 
   useEffect(() => {
     if (level !== defaultCategory) {
@@ -263,6 +292,60 @@ export function SquadHostWizard({
     }
   }
 
+  const handleSendAltOtp = async () => {
+    const email = altEmailInput.trim()
+    if (!email || !email.includes("@")) {
+      toast.error("Enter a valid real email address.")
+      return
+    }
+    setSendingAltOtp(true)
+    try {
+      const res = await squadFetch<{ success: boolean; sentTo: string }>(
+        "/api/squad/verify-alt-email/send",
+        user,
+        {
+          method: "POST",
+          body: { email },
+        }
+      )
+      setAltCodeSentTo(res.sentTo)
+      setAltOtpInput("")
+      toast.success("6-digit code sent, check spam!")
+    } catch (err) {
+      const apiErr = err as SquadApiError
+      toast.error(apiErr.message || "Could not send verification code.")
+    } finally {
+      setSendingAltOtp(false)
+    }
+  }
+
+  const handleConfirmAltOtp = async () => {
+    const code = altOtpInput.replace(/\D/g, "").trim()
+    if (code.length !== 6) {
+      toast.error("Enter the 6-digit code from your email.")
+      return
+    }
+    setConfirmingAltOtp(true)
+    try {
+      await squadFetch<{ success: boolean; verifiedEmail: string }>(
+        "/api/squad/verify-alt-email/confirm",
+        user,
+        {
+          method: "POST",
+          body: { code },
+        }
+      )
+      toast.success("Email verified! You can now host Squad Study.")
+      clearSquadUsageCache(user.uid)
+      await loadUsage(true)
+    } catch (err) {
+      const apiErr = err as SquadApiError
+      toast.error(apiErr.message || "Incorrect or expired code.")
+    } finally {
+      setConfirmingAltOtp(false)
+    }
+  }
+
   const handleCreate = async () => {
     if (!isDurationValid) {
       toast.error("Duration must be between 1 and 130 mins.")
@@ -333,9 +416,18 @@ export function SquadHostWizard({
     )
   }
 
-  // Gate 1: Out of free hosts -> Upgrade screen with current Pro price
+  // Gate 1: Out of free hosts -> Upgrade screen with live 24h reset countdown & Pro price
   if (usage && !usage.isPro && usage.freeHostsRemaining <= 0) {
     const isSSS = defaultCategory === "SSS"
+    const resetMs = usage.freeCycleResetAt ? Date.parse(usage.freeCycleResetAt) : Number.NaN
+    const remainingMs = Number.isFinite(resetMs)
+      ? Math.max(0, resetMs - (nowTick + serverOffsetMs))
+      : 0
+    const totalSec = Math.ceil(remainingMs / 1000)
+    const hh = String(Math.floor(totalSec / 3600)).padStart(2, "0")
+    const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0")
+    const ss = String(totalSec % 60).padStart(2, "0")
+
     return (
       <div className="min-h-full flex flex-col px-5 pt-12 lg:pt-6 pb-10 max-w-md mx-auto justify-center text-center">
         <div className="glass rounded-3xl p-6 border border-border space-y-5">
@@ -345,8 +437,14 @@ export function SquadHostWizard({
           <div className="space-y-1.5">
             <h2 className="text-xl font-bold text-foreground">Free Hosts Used</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Out of free hosts. Go Pro!
+              You&apos;ve used all {usage.freeHostLimit || 3} free hosts. Go Pro for unlimited hosting!
             </p>
+            {remainingMs > 0 && (
+              <div className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-amber-500/12 border border-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-bold font-mono tabular-nums">
+                <Clock className="w-3.5 h-3.5" />
+                Resets in {hh}:{mm}:{ss}
+              </div>
+            )}
           </div>
           <div className="rounded-2xl bg-primary/10 border border-primary/20 p-4">
             <p className="text-2xl font-black text-foreground">
@@ -379,7 +477,8 @@ export function SquadHostWizard({
     )
   }
 
-  // Gate 2: Email verification prompt before hosting (Admin/Google pass automatically)
+  // Gate 2: Email verification prompt before hosting (Admin/Google pass automatically;
+  // legacy accounts with unreal/typo emails can verify using an alternative real email OTP)
   if (usage && !usage.emailVerified) {
     return (
       <div className="min-h-full flex flex-col px-5 pt-12 lg:pt-6 pb-10 max-w-md mx-auto justify-center text-center">
@@ -389,37 +488,132 @@ export function SquadHostWizard({
           </div>
           <div className="space-y-1.5">
             <h2 className="text-xl font-bold text-foreground">Verify Email</h2>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Confirm <span className="font-semibold text-foreground">{user.email}</span> once to host Squad Study sessions.
-            </p>
+            {!useAltEmailMode ? (
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Confirm <span className="font-semibold text-foreground">{user.email}</span> once to host sessions.
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Enter an email you have access to so we can send your 6-digit code.
+              </p>
+            )}
           </div>
-          <div className="space-y-2.5">
-            <button
-              type="button"
-              disabled={sendingVerify}
-              onClick={handleSendVerifyEmail}
-              className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
-            >
-              {sendingVerify ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
-              Send Verification Link
-            </button>
-            <button
-              type="button"
-              disabled={checkingVerify}
-              onClick={handleCheckVerified}
-              className="w-full py-3 rounded-2xl border border-border bg-background hover:bg-muted font-bold text-xs uppercase tracking-wider text-foreground flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              {checkingVerify && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              I&apos;ve Verified — Continue
-            </button>
-            <button
-              type="button"
-              onClick={onBack}
-              className="w-full py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              Back Home
-            </button>
-          </div>
+
+          {!useAltEmailMode ? (
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                disabled={sendingVerify}
+                onClick={handleSendVerifyEmail}
+                className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+              >
+                {sendingVerify ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+                Send Verification Link
+              </button>
+              <button
+                type="button"
+                disabled={checkingVerify}
+                onClick={handleCheckVerified}
+                className="w-full py-3 rounded-2xl border border-border bg-background hover:bg-muted font-bold text-xs uppercase tracking-wider text-foreground flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                {checkingVerify && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                I&apos;ve Verified! Continue
+              </button>
+              <button
+                type="button"
+                onClick={() => setUseAltEmailMode(true)}
+                className="w-full py-2.5 rounded-2xl bg-muted/60 hover:bg-muted text-xs font-semibold text-primary transition-colors cursor-pointer"
+              >
+                No inbox access? Use another email.
+              </button>
+              <button
+                type="button"
+                onClick={onBack}
+                className="w-full py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                Back Home
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3 text-left">
+              {!altCodeSentTo ? (
+                <>
+                  <input
+                    type="email"
+                    value={altEmailInput}
+                    disabled={sendingAltOtp}
+                    onChange={(e) => setAltEmailInput(e.target.value)}
+                    placeholder="you@gmail.com"
+                    className="w-full px-3.5 py-3 rounded-2xl bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/25"
+                  />
+                  <button
+                    type="button"
+                    disabled={sendingAltOtp || !altEmailInput.includes("@")}
+                    onClick={handleSendAltOtp}
+                    className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                  >
+                    {sendingAltOtp ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+                    Send 6-Digit Code
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-muted-foreground text-center">
+                    Code sent to <span className="font-semibold text-foreground">{altCodeSentTo}</span>
+                  </p>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={altOtpInput}
+                    disabled={confirmingAltOtp}
+                    onChange={(e) => setAltOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="Enter 6-digit code"
+                    className="w-full px-3.5 py-3 rounded-2xl bg-background border border-border text-center font-mono text-lg font-bold tracking-[0.35em] text-foreground placeholder:tracking-normal placeholder:font-sans placeholder:text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
+                  />
+                  <button
+                    type="button"
+                    disabled={confirmingAltOtp || altOtpInput.length !== 6}
+                    onClick={handleConfirmAltOtp}
+                    className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                  >
+                    {confirmingAltOtp && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Verify Code
+                  </button>
+                  <div className="flex items-center justify-between text-xs pt-0.5">
+                    <button
+                      type="button"
+                      disabled={sendingAltOtp}
+                      onClick={() => setAltCodeSentTo(null)}
+                      className="text-muted-foreground hover:text-foreground font-semibold cursor-pointer"
+                    >
+                      Change email
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sendingAltOtp}
+                      onClick={handleSendAltOtp}
+                      className="text-primary hover:underline font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {sendingAltOtp ? "Sending..." : "Resend code"}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setUseAltEmailMode(false)
+                  setAltCodeSentTo(null)
+                  setAltOtpInput("")
+                }}
+                className="w-full py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground text-center cursor-pointer"
+              >
+                Use registered email instead
+              </button>
+            </div>
+          )}
         </div>
       </div>
     )

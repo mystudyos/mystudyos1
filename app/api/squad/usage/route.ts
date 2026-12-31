@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getAdminFirestore } from "@/lib/firebase-admin"
 import {
-  computeFreeHostsRemaining,
+  evaluateFreeHostCycle,
   getTodayUtcDateString,
   getTrialLedgerKeys,
   isUserProForSquad,
@@ -34,10 +34,8 @@ export async function GET(req: NextRequest) {
     const { caller } = authRes
     const userRef = firestore.collection("users").doc(caller.uid)
     const usageRef = firestore.collection("squadUsage").doc(caller.uid)
-    const ledgerKeys = getTrialLedgerKeys(caller.email, caller.deviceIdHash)
-    const ledgerRefs = ledgerKeys.map((k) => firestore.collection("trialLedger").doc(k))
 
-    const [userSnap, usageSnap, activeSnap, ...ledgerSnaps] = await Promise.all([
+    const [userSnap, usageSnap, activeSnap] = await Promise.all([
       userRef.get(),
       usageRef.get(),
       firestore
@@ -46,27 +44,39 @@ export async function GET(req: NextRequest) {
         .where("status", "in", ["scheduled", "live"])
         .limit(SQUAD_MAX_ACTIVE_SESSIONS + 1)
         .get(),
-      ...ledgerRefs.map((ref) => ref.get()),
     ])
 
-    const isPro = await isUserProForSquad(caller.uid, userSnap.data(), caller.email)
     const usageData = usageSnap.exists ? usageSnap.data() || {} : {}
+    const verifiedContactEmail =
+      typeof usageData.verifiedContactEmail === "string" && usageData.verifiedContactEmail
+        ? usageData.verifiedContactEmail
+        : null
+    const effectiveEmailVerified =
+      caller.emailVerified || Boolean(usageData.altEmailVerified)
+
+    // Scope free-host ledger per account + normalized email(s) ONLY (never shared browser device IDs)
+    const ledgerKeys = getTrialLedgerKeys(caller.email, [verifiedContactEmail])
+    const ledgerSnaps =
+      ledgerKeys.length > 0
+        ? await Promise.all(
+            ledgerKeys.map((k) => firestore.collection("trialLedger").doc(k).get())
+          )
+        : []
+
+    const isPro = await isUserProForSquad(caller.uid, userSnap.data(), caller.email)
     const uidHostedCount = Number(usageData.hostedCount) || 0
 
-    let maxLedgerCount = uidHostedCount
-    for (const snap of ledgerSnaps) {
-      if (snap.exists) {
-        const c = Number(snap.data()?.hostedCount) || 0
-        if (c > maxLedgerCount) maxLedgerCount = c
-      }
-    }
+    const nowMs = Date.now()
+    const cycle = evaluateFreeHostCycle(
+      [usageData, ...ledgerSnaps.map((s) => (s.exists ? s.data() : undefined))],
+      nowMs
+    )
 
-    const todayStr = getTodayUtcDateString()
+    const todayStr = getTodayUtcDateString(nowMs)
     const dailyHostedCount =
       usageData.dailyDate === todayStr ? Number(usageData.dailyHostedCount) || 0 : 0
 
     // Count truly active sessions (ignoring ones whose hard window has already elapsed)
-    const nowMs = Date.now()
     const activeSessions = activeSnap.docs.filter((d) => {
       const data = d.data()
       const startMs =
@@ -75,12 +85,12 @@ export async function GET(req: NextRequest) {
       return nowMs < startMs + (10 + dur + 5) * 60_000
     }).length
 
-    const freeHostsRemaining = isPro
-      ? SQUAD_FREE_HOST_LIMIT
-      : computeFreeHostsRemaining(maxLedgerCount)
+    const freeHostsRemaining = isPro ? SQUAD_FREE_HOST_LIMIT : cycle.freeHostsRemaining
+    const freeCycleResetAt =
+      !isPro && cycle.resetAtMs ? new Date(cycle.resetAtMs).toISOString() : null
 
     let blockReason: SquadUsageSummary["blockReason"] = null
-    if (!caller.emailVerified) {
+    if (!effectiveEmailVerified) {
       blockReason = "email_unverified"
     } else if (!isPro && freeHostsRemaining <= 0) {
       blockReason = "free_limit"
@@ -92,9 +102,13 @@ export async function GET(req: NextRequest) {
 
     const summary: SquadUsageSummary = {
       isPro,
-      emailVerified: caller.emailVerified,
-      hostedCount: maxLedgerCount,
+      emailVerified: effectiveEmailVerified,
+      hostedCount: uidHostedCount,
+      freeHostLimit: SQUAD_FREE_HOST_LIMIT,
       freeHostsRemaining,
+      freeCycleResetAt,
+      serverNow: new Date(nowMs).toISOString(),
+      verifiedContactEmail,
       dailyHostedCount,
       dailyLimit: isPro ? SQUAD_PRO_DAILY_HOST_CAP : null,
       activeSessions,

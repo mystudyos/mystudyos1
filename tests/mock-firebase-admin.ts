@@ -423,6 +423,10 @@ export function getAdminFirestore(): any {
   return mockAdminConfigured ? mockDb : null
 }
 
+export function getAdminAppCheck(): any {
+  return null
+}
+
 export function getAdminMessaging(): any {
   if (!mockAdminConfigured) return null
   return {

@@ -4,7 +4,9 @@ import type { SSSExamType, SSSSubjectKey } from "./sss-config"
 export const SQUAD_STUDY_ENABLED =
   process.env.NEXT_PUBLIC_SQUAD_STUDY_ENABLED !== "false"
 
-export const SQUAD_FREE_HOST_LIMIT = 2
+export const SQUAD_FREE_HOST_LIMIT = 3
+export const SQUAD_FREE_COOLDOWN_HOURS = 24
+export const SQUAD_FREE_COOLDOWN_MS = SQUAD_FREE_COOLDOWN_HOURS * 60 * 60 * 1000
 export const SQUAD_PRO_DAILY_HOST_CAP = 20
 export const SQUAD_MIN_SIZE = 2
 export const SQUAD_MAX_SIZE = 10
@@ -88,7 +90,11 @@ export interface SquadUsageSummary {
   isPro: boolean
   emailVerified: boolean
   hostedCount: number
+  freeHostLimit: number
   freeHostsRemaining: number
+  freeCycleResetAt: string | null
+  serverNow: string
+  verifiedContactEmail?: string | null
   dailyHostedCount: number
   dailyLimit: number | null
   activeSessions: number

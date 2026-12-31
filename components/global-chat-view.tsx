@@ -146,8 +146,8 @@ const MessageItem = memo(function MessageItem({
           )}
 
           <div className="flex items-end gap-1.5 min-w-0">
-            {/* Actions for own messages (left side — Admin only in Note Room) */}
-            {isOwn && isAdmin && (
+            {/* Actions for own messages (left side — Owner edit/delete, Admin also pin) */}
+            {isOwn && (
               <div className="flex items-center gap-0.5 transition-opacity">
                 <button
                   onClick={() => onEdit(msg)}
@@ -163,13 +163,15 @@ const MessageItem = memo(function MessageItem({
                 >
                   <Trash2 className="w-3 h-3 text-destructive" />
                 </button>
-                <button
-                  onClick={() => onPin(msg)}
-                  className="p-1 rounded-lg hover:bg-amber-500/20"
-                  title="Pin message"
-                >
-                  <Pin className="w-3 h-3 text-amber-400" />
-                </button>
+                {isAdmin && (
+                  <button
+                    onClick={() => onPin(msg)}
+                    className="p-1 rounded-lg hover:bg-amber-500/20"
+                    title="Pin message"
+                  >
+                    <Pin className="w-3 h-3 text-amber-400" />
+                  </button>
+                )}
               </div>
             )}
 
@@ -189,8 +191,8 @@ const MessageItem = memo(function MessageItem({
               {displayedText}
             </div>
 
-            {/* Actions for others' messages (right side — Admin only in Note Room) */}
-            {!isOwn && isAdmin && (
+            {/* Actions for others' messages (right side — Reply for all, Pin/Delete for Admin) */}
+            {!isOwn && (
               <div className="flex items-center gap-0.5 transition-opacity">
                 <button
                   onClick={() => onReply(msg.id, msg.text, msg.displayName)}
@@ -199,20 +201,24 @@ const MessageItem = memo(function MessageItem({
                 >
                   <Reply className="w-3 h-3 text-muted-foreground hover:text-foreground transition-colors" />
                 </button>
-                <button
-                  onClick={() => onPin(msg)}
-                  className="p-1 rounded-lg hover:bg-amber-500/20"
-                  title="Pin message"
-                >
-                  <Pin className="w-3 h-3 text-amber-400" />
-                </button>
-                <button
-                  onClick={() => onDelete(msg.id)}
-                  className="p-1 rounded-lg hover:bg-destructive/20"
-                  title="Delete message"
-                >
-                  <Trash2 className="w-3 h-3 text-destructive" />
-                </button>
+                {isAdmin && (
+                  <>
+                    <button
+                      onClick={() => onPin(msg)}
+                      className="p-1 rounded-lg hover:bg-amber-500/20"
+                      title="Pin message"
+                    >
+                      <Pin className="w-3 h-3 text-amber-400" />
+                    </button>
+                    <button
+                      onClick={() => onDelete(msg.id)}
+                      className="p-1 rounded-lg hover:bg-destructive/20"
+                      title="Delete message"
+                    >
+                      <Trash2 className="w-3 h-3 text-destructive" />
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -573,7 +579,7 @@ export function GlobalChatView({ user, stats, onBack, onUserClick, hideHeader }:
   // Send handler (Admin only for announcements and update releases)
   const handleSend = async () => {
     const trimmed = text.trim()
-    if (!isAdmin || !trimmed || sending || cooldown || isBanned || hasForbiddenWords(trimmed)) return
+    if (!trimmed || sending || cooldown || isBanned || hasForbiddenWords(trimmed)) return
     if (trimmed.length > 500) {
       toast.error("Message too long (max 500 characters)")
       return
@@ -881,16 +887,8 @@ export function GlobalChatView({ user, stats, onBack, onUserClick, hideHeader }:
         </div>
       )}
 
-      {/* Input bar (Admin-only for Note Room announcements & update releases) */}
-      {!isAdmin ? (
-        <div className="px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-border bg-background shrink-0">
-          <div className="max-w-3xl mx-auto flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-muted/60 border border-border text-center">
-            <span className="text-xs text-muted-foreground font-semibold">
-              Only admins can post in Note Room.
-            </span>
-          </div>
-        </div>
-      ) : isBanned ? (
+      {/* Input bar (Open to all non-banned authenticated users in Note Room) */}
+      {isBanned ? (
         <div className="px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-white/5 bg-background">
           <div className="max-w-3xl mx-auto flex items-center gap-2 px-4 py-3 rounded-2xl bg-destructive/10 border border-destructive/20">
             <AlertTriangle className="w-4 h-4 text-destructive shrink-0" />

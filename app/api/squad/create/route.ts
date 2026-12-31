@@ -3,6 +3,7 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore"
 import { getAdminFirestore } from "@/lib/firebase-admin"
 import {
   checkFirestoreRateLimit,
+  evaluateFreeHostCycle,
   generateShortCode,
   getTodayUtcDateString,
   getTrialLedgerKeys,
@@ -23,6 +24,7 @@ import {
   zonedDateTimeToUtc,
 } from "@/lib/squad-timezones"
 import {
+  SQUAD_FREE_COOLDOWN_MS,
   SQUAD_FREE_HOST_LIMIT,
   SQUAD_JOIN_GRACE_MIN,
   SQUAD_MAX_ACTIVE_SESSIONS,
@@ -58,8 +60,19 @@ export async function POST(req: NextRequest) {
 
     const { caller } = authRes
 
-    // Section 8.3: Require verified email or Google sign-in before hosting
-    if (!caller.emailVerified) {
+    // Pre-read squadUsage to check alt-email verification & verified contact email
+    const usageRef = firestore.collection("squadUsage").doc(caller.uid)
+    const preUsageSnap = await usageRef.get()
+    const preUsageData = preUsageSnap.exists ? preUsageSnap.data() || {} : {}
+    const verifiedContactEmail =
+      typeof preUsageData.verifiedContactEmail === "string" && preUsageData.verifiedContactEmail
+        ? preUsageData.verifiedContactEmail
+        : null
+    const effectiveEmailVerified =
+      caller.emailVerified || Boolean(preUsageData.altEmailVerified)
+
+    // Section 8.3: Require verified email (Firebase, Google/Admin, or verified alternative real email)
+    if (!effectiveEmailVerified) {
       return NextResponse.json(
         {
           code: "EMAIL_UNVERIFIED",
@@ -203,8 +216,7 @@ export async function POST(req: NextRequest) {
     }
 
     const userRef = firestore.collection("users").doc(caller.uid)
-    const usageRef = firestore.collection("squadUsage").doc(caller.uid)
-    const ledgerKeys = getTrialLedgerKeys(caller.email, caller.deviceIdHash)
+    const ledgerKeys = getTrialLedgerKeys(caller.email, [verifiedContactEmail])
     const ledgerRefs = ledgerKeys.map((k) => firestore.collection("trialLedger").doc(k))
     const linkRef = firestore.collection("squadLinks").doc(chosenCode)
     const sessionRef = firestore.collection("squadSessions").doc()
@@ -233,18 +245,17 @@ export async function POST(req: NextRequest) {
       const usageData = usageSnap.exists ? usageSnap.data() || {} : {}
       const uidHostedCount = Number(usageData.hostedCount) || 0
 
-      let effectiveHostedCount = uidHostedCount
-      for (const snap of ledgerSnaps) {
-        if (snap.exists) {
-          const c = Number(snap.data()?.hostedCount) || 0
-          if (c > effectiveHostedCount) effectiveHostedCount = c
-        }
-      }
+      const cycle = evaluateFreeHostCycle(
+        [usageData, ...ledgerSnaps.map((s) => (s.exists ? s.data() : undefined))],
+        nowMs
+      )
 
-      if (!isPro && effectiveHostedCount >= SQUAD_FREE_HOST_LIMIT) {
+      if (!isPro && cycle.freeHostsRemaining <= 0) {
         return {
           code: "FREE_LIMIT_REACHED",
-          error: "You've used your free Squad Study hosts. Go Pro to keep hosting.",
+          error: "You've used your 3 free Squad Study hosts. Wait for the 24h reset or Go Pro.",
+          resetAt: cycle.resetAtMs ? new Date(cycle.resetAtMs).toISOString() : null,
+          serverNow: new Date(nowMs).toISOString(),
           status: 403 as const,
         }
       }
@@ -274,7 +285,14 @@ export async function POST(req: NextRequest) {
             ? userData.school
             : null
 
-      const nextHostedCount = effectiveHostedCount + 1
+      const nextHostedCount = uidHostedCount + 1
+      const nextFreeCycleUsed = isPro ? cycle.cycleUsed : cycle.cycleUsed + 1
+      const nextFreeCycleResetAt =
+        !isPro && nextFreeCycleUsed >= SQUAD_FREE_HOST_LIMIT
+          ? Timestamp.fromMillis(nowMs + SQUAD_FREE_COOLDOWN_MS)
+          : !isPro
+            ? null
+            : usageData.freeCycleResetAt ?? null
 
       const sessionDocData = {
         hostUid: caller.uid,
@@ -329,28 +347,34 @@ export async function POST(req: NextRequest) {
         createdAt: FieldValue.serverTimestamp(),
       })
 
-      tx.set(
-        usageRef,
-        {
-          hostedCount: nextHostedCount,
-          dailyDate: todayStr,
-          dailyHostedCount: dailyHostedCount + 1,
-          lastHostedAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      )
+      const usageUpdate: Record<string, any> = {
+        hostedCount: FieldValue.increment(1),
+        dailyDate: todayStr,
+        dailyHostedCount: dailyHostedCount + 1,
+        lastHostedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      }
+      if (!isPro) {
+        usageUpdate.freeCycleUsed = nextFreeCycleUsed
+        usageUpdate.freeCycleResetAt = nextFreeCycleResetAt
+      }
+      tx.set(usageRef, usageUpdate, { merge: true })
 
-      for (const ref of ledgerRefs) {
-        tx.set(
-          ref,
-          {
-            hostedCount: nextHostedCount,
-            lastUid: caller.uid,
-            updatedAt: FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        )
+      // Only write normalized email trial ledger for non-Pro hosts (never taint with Pro/Admin hosts)
+      if (!isPro) {
+        for (const ref of ledgerRefs) {
+          tx.set(
+            ref,
+            {
+              hostedCount: FieldValue.increment(1),
+              freeCycleUsed: nextFreeCycleUsed,
+              freeCycleResetAt: nextFreeCycleResetAt,
+              lastUid: caller.uid,
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          )
+        }
       }
 
       return {
@@ -364,18 +388,22 @@ export async function POST(req: NextRequest) {
     })
 
     if (txResult.status !== 200) {
-      // Soft signal when a duplicate account/device tries to bypass free trial
+      // Soft signal when a duplicate account tries to bypass free trial
       if (txResult.code === "FREE_LIMIT_REACHED") {
         void logRiskSignal(firestore, {
           type: "trial_limit_hit",
           uid: caller.uid,
           deviceIdHash: caller.deviceIdHash,
           ipSubnetHash: caller.ipSubnetHash,
-          detail: "Free host trial exhausted across account/email/device ledger.",
+          detail: "Free 3-host 24h cycle exhausted.",
         })
       }
       return NextResponse.json(
-        { error: txResult.error, code: txResult.code },
+        {
+          error: txResult.error,
+          code: txResult.code,
+          ...("resetAt" in txResult ? { resetAt: txResult.resetAt, serverNow: txResult.serverNow } : {}),
+        },
         { status: txResult.status }
       )
     }

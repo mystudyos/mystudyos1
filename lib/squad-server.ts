@@ -493,19 +493,104 @@ export function getTodayUtcDateString(nowMs = Date.now()): string {
   return `${y}-${m}-${day}`
 }
 
-export function getTrialLedgerKeys(email: string, deviceIdHash: string | null): string[] {
+export function getTrialLedgerKeys(
+  email: string,
+  extraEmails: Array<string | null | undefined> = []
+): string[] {
+  const seen = new Set<string>()
   const keys: string[] = []
-  if (email) {
-    keys.push(`email_${hmacHash("trial_email", normalizeEmailForLedger(email))}`)
-  }
-  if (deviceIdHash) {
-    keys.push(`dev_${deviceIdHash}`)
+  for (const raw of [email, ...extraEmails]) {
+    if (!raw || typeof raw !== "string") continue
+    const normalized = normalizeEmailForLedger(raw)
+    if (!normalized || !normalized.includes("@") || seen.has(normalized)) continue
+    seen.add(normalized)
+    keys.push(`email_${hmacHash("trial_email", normalized)}`)
   }
   return keys
 }
 
 export function computeFreeHostsRemaining(effectiveHostedCount: number): number {
   return Math.max(0, SQUAD_FREE_HOST_LIMIT - Math.max(0, effectiveHostedCount))
+}
+
+export interface FreeHostCycleState {
+  cycleUsed: number
+  freeHostsRemaining: number
+  resetAtMs: number | null
+}
+
+/**
+ * Evaluates a free user's active 3-host / 24-hour reset cycle across
+ * squadUsage/{uid} and normalized email trial ledger records.
+ * - Expired 24h cycles (nowMs >= resetAtMs) automatically reset to 0 used (3 remaining).
+ * - Never reads shared device ledgers so Pro/Admin/sibling hosts on the same browser
+ *   never contaminate a fresh free account.
+ */
+export function evaluateFreeHostCycle(
+  records: Array<Record<string, any> | undefined | null>,
+  nowMs: number = Date.now()
+): FreeHostCycleState {
+  let maxUsed = 0
+  let latestActiveResetMs = 0
+
+  for (const rec of records) {
+    if (!rec) continue
+    const rawResetMs = tsToMillis(rec.freeCycleResetAt)
+    // If this record's 24h cooldown already elapsed, treat its cycle as reset
+    if (rawResetMs > 0 && nowMs >= rawResetMs) {
+      continue
+    }
+    const used = Math.max(0, Math.floor(Number(rec.freeCycleUsed) || 0))
+    if (used > maxUsed) {
+      maxUsed = used
+    }
+    if (rawResetMs > nowMs && rawResetMs > latestActiveResetMs) {
+      latestActiveResetMs = rawResetMs
+    }
+  }
+
+  const clampedUsed = Math.min(SQUAD_FREE_HOST_LIMIT, maxUsed)
+  const freeHostsRemaining = Math.max(0, SQUAD_FREE_HOST_LIMIT - clampedUsed)
+  const resetAtMs =
+    freeHostsRemaining === 0 && latestActiveResetMs > nowMs
+      ? latestActiveResetMs
+      : null
+
+  return {
+    cycleUsed: clampedUsed,
+    freeHostsRemaining,
+    resetAtMs,
+  }
+}
+
+const BASIC_REAL_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+export function isValidRealEmail(rawEmail: string): boolean {
+  const email = rawEmail.trim().toLowerCase()
+  if (!email || email.length > 254) return false
+  if (!BASIC_REAL_EMAIL_REGEX.test(email)) return false
+  const atIndex = email.indexOf("@")
+  if (atIndex <= 0 || atIndex !== email.lastIndexOf("@")) return false
+  const localPart = email.slice(0, atIndex)
+  const domainPart = email.slice(atIndex + 1)
+  return localPart.length <= 64 && domainPart.length >= 4 && domainPart.includes(".")
+}
+
+export function hashAltEmailOtp(uid: string, code: string): string {
+  return hmacHash("alt_email_otp", `${uid}:${code.trim()}`)
+}
+
+export function hashAltEmailKey(rawEmail: string): string {
+  return hmacHash("alt_email_claim", normalizeEmailForLedger(rawEmail))
+}
+
+export function timingSafeEqualHex(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"))
+  } catch {
+    return false
+  }
 }
 
 function computeTopSubjectFromBreakdown(

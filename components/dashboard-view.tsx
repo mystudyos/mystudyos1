@@ -15,8 +15,8 @@ import {
   MessageCircle,
   RotateCw,
   Crown,
-  Play,
   Users,
+  Clock,
 } from "lucide-react"
 import { type User as FirebaseUser } from "firebase/auth"
 import { type UserStats } from "@/lib/user-stats"
@@ -72,6 +72,14 @@ const SSS_DASHBOARD_SUBJECTS = SSS_SUBJECTS.map((s) => ({
   bg: s.bg,
 }))
 
+const formatResetCountdown = (ms: number): string => {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000))
+  const hours = Math.floor(totalSec / 3600)
+  const mins = Math.floor((totalSec % 3600) / 60)
+  const secs = totalSec % 60
+  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
+}
+
 export function DashboardView({ user, stats, statsLoading, onStartTraining, onStartSolidQ, onStartSquadStudy, onGoToPro, onOpenChat, category = "JSS" }: DashboardViewProps) {
   const isSSS = category === "SSS"
   // Category-aware Pro: a JSS Pro plan must never unlock SSS features.
@@ -81,19 +89,57 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
   const [showChangelog, setShowChangelog] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
   const [freeHostsLeft, setFreeHostsLeft] = useState<number>(SQUAD_FREE_HOST_LIMIT)
+  const [freeCycleResetAtMs, setFreeCycleResetAtMs] = useState<number | null>(null)
+  const [serverOffsetMs, setServerOffsetMs] = useState<number>(0)
+  const [nowTick, setNowTick] = useState<number>(() => Date.now())
 
   useEffect(() => {
     if (!SQUAD_STUDY_ENABLED || !user) return
     let active = true
     fetchSquadUsageCached(user)
       .then((u) => {
-        if (active) setFreeHostsLeft(u.freeHostsRemaining)
+        if (!active) return
+        setFreeHostsLeft(u.freeHostsRemaining)
+        const srv = Date.parse(u.serverNow)
+        if (Number.isFinite(srv)) {
+          setServerOffsetMs(srv - Date.now())
+        }
+        const rst = u.freeCycleResetAt ? Date.parse(u.freeCycleResetAt) : Number.NaN
+        setFreeCycleResetAtMs(Number.isFinite(rst) ? rst : null)
       })
       .catch(() => {})
     return () => {
       active = false
     }
   }, [user?.uid])
+
+  // Live 24h reset countdown when a free user has exhausted their 3 free hosts
+  useEffect(() => {
+    if (proForCategory || freeHostsLeft > 0 || !freeCycleResetAtMs || !user) return
+    let refreshed = false
+    const id = setInterval(() => {
+      const now = Date.now()
+      setNowTick(now)
+      if (!refreshed && now + serverOffsetMs >= freeCycleResetAtMs) {
+        refreshed = true
+        fetchSquadUsageCached(user, true)
+          .then((u) => {
+            setFreeHostsLeft(u.freeHostsRemaining)
+            const srv = Date.parse(u.serverNow)
+            if (Number.isFinite(srv)) setServerOffsetMs(srv - Date.now())
+            const rst = u.freeCycleResetAt ? Date.parse(u.freeCycleResetAt) : Number.NaN
+            setFreeCycleResetAtMs(Number.isFinite(rst) ? rst : null)
+          })
+          .catch(() => {})
+      }
+    }, 1000)
+    return () => clearInterval(id)
+  }, [proForCategory, freeHostsLeft, freeCycleResetAtMs, serverOffsetMs, user])
+
+  const resetRemainingMs =
+    !proForCategory && freeHostsLeft <= 0 && freeCycleResetAtMs
+      ? Math.max(0, freeCycleResetAtMs - (nowTick + serverOffsetMs))
+      : 0
 
   // Real-time unread badge
   useEffect(() => {
@@ -454,16 +500,13 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
             <div className="flex-1 min-w-0">
               <p className="text-sm font-bold text-white leading-tight">StudyOS Pro</p>
               <p className="text-xs text-white font-bold mt-0.5 leading-tight">
-                {isSSS ? "Identification Badge, Theory & Study Games" : "Identification Badge & Study Games"}
+                {isSSS ? "Unlock the unlimited!" : "Practice Faster!"}
               </p>
             </div>
             <div className="shrink-0">
               <div className="text-right mb-1">
                 <span className="text-white font-bold text-sm">{isSSS ? "₦1,000" : "₦500"}</span>
                 <span className="text-purple-200/70 text-xs">{isSSS ? "/3mo" : "/2mo"}</span>
-                {!isSSS && (
-                  <span className="text-purple-200/50 text-[11px] line-through ml-1">/1mo</span>
-                )}
               </div>
               <button
                 onClick={onGoToPro}
@@ -488,7 +531,7 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
             <Flame className="w-5 h-5 text-amber-400" />
           </div>
           <div>
-            <p className="text-[9px] text-muted-foreground uppercase tracking-wider font-medium">Exam Practice Streak</p>
+            <p className="text-[9px] text-muted-foreground uppercase tracking-wider font-medium">Practice Streak</p>
             <p className={`text-[9px] font-bold text-foreground whitespace-nowrap ${statsLoading ? "animate-pulse" : ""}`}>
               {statsLoading ? "Loading..." : currentStreak === 0 ? "No exam streak yet" : `${currentStreak} day${currentStreak !== 1 ? "s" : ""} exam streak`}
             </p>
@@ -539,7 +582,7 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
               <div>
                 <div className="flex items-center gap-2">
                   <p className="text-sm sm:text-base font-bold text-white">Exam Practice</p>
-                  <span className="text-[8px] font-semibold px-2 py-0.5 rounded-full bg-purple-400/15 text-purple-300">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-400/15 text-purple-300">
                     Free
                   </span>
                 </div>
@@ -575,7 +618,7 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm sm:text-base font-extrabold text-white leading-tight">
+                      <p className="text-sm sm:text-sm font-extrabold text-white leading-tight">
                         Squad Study
                       </p>
                       {proForCategory ? (
@@ -583,9 +626,14 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
                           <Crown className="w-2.5 h-2.5" />
                           Pro
                         </span>
+                      ) : freeHostsLeft <= 0 && resetRemainingMs > 0 ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-100 border border-amber-300/30 font-mono tabular-nums">
+                          <Clock className="w-2.5 h-2.5 shrink-0" />
+                          {formatResetCountdown(resetRemainingMs)} reset
+                        </span>
                       ) : (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/18 text-white/95">
-                          {freeHostsLeft} free {freeHostsLeft === 1 ? "host" : "hosts"} left
+                          {freeHostsLeft} free {freeHostsLeft === 1 ? "host" : "hosts"}
                         </span>
                       )}
                     </div>
@@ -594,9 +642,7 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/20 border border-white/25 text-white text-xs font-extrabold uppercase tracking-wider">
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                </span>
+                <ChevronRight className="w-5 h-5 text-purple-200/80 shrink-0 relative" />
               </button>
             </div>
           )}
@@ -674,36 +720,9 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
         </div>
       </div>
 
-      {/* Analytics & Insights (Pro — per category) */}
+      {/* Analytics & Insights (unlocked for all Free & Pro users) */}
       <div className="mt-8">
-        {proForCategory ? (
-          <ProAnalyticsView user={user} stats={stats} />
-        ) : (
-          <div className="px-5 md:px-8 lg:px-10">
-            <div
-              className="rounded-2xl p-5 flex flex-col items-center text-center gap-2"
-              style={{
-                background: "linear-gradient(135deg, oklch(0.35 0.14 295 / 0.6), oklch(0.28 0.12 240 / 0.6))",
-                border: "1px solid oklch(0.62 0.18 295 / 0.35)",
-              }}
-            >
-              <Crown className="w-6 h-6 text-amber-300" />
-              <p className="text-sm font-bold text-white">Advanced analytics &amp; insights</p>
-              <p className="text-xs text-white/80 max-w-xs">
-                {isProForCategory(stats, isSSS ? "JSS" : "SSS")
-                  ? `Your Pro covers ${isSSS ? "JSS" : "SSS"} only. Upgrade to ${category} Pro to unlock this.`
-                  : `Advanced analytics & insights is a ${category} Pro feature.`}
-              </p>
-              <button
-                onClick={onGoToPro}
-                className="mt-1 px-4 py-2 rounded-xl text-xs font-bold text-primary-foreground"
-                style={{ background: "linear-gradient(135deg, oklch(0.72 0.16 192), oklch(0.62 0.18 240))" }}
-              >
-                Upgrade to {category} Pro
-              </button>
-            </div>
-          </div>
-        )}
+        <ProAnalyticsView user={user} stats={stats} />
       </div>
 
     </div>
