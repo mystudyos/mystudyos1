@@ -5,7 +5,6 @@ import dynamic from "next/dynamic"
 import { useTheme } from "next-themes"
 import {
   Target,
-  BookOpenCheck,
   Sun,
   Moon,
   ChevronRight,
@@ -39,7 +38,6 @@ interface DashboardViewProps {
   onStartTraining?: () => void
   onStartSolidQ: () => void
   onStartSquadStudy?: () => void
-  onOpenRevisionCoach?: () => void
   onGoToPro: () => void
   onOpenChat: () => void
   category?: "JSS" | "SSS"
@@ -82,7 +80,7 @@ const formatResetCountdown = (ms: number): string => {
   return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
 }
 
-export function DashboardView({ user, stats, statsLoading, onStartTraining, onStartSolidQ, onStartSquadStudy, onOpenRevisionCoach, onGoToPro, onOpenChat, category = "JSS" }: DashboardViewProps) {
+export function DashboardView({ user, stats, statsLoading, onStartTraining, onStartSolidQ, onStartSquadStudy, onGoToPro, onOpenChat, category = "JSS" }: DashboardViewProps) {
   const isSSS = category === "SSS"
   // Category-aware Pro: a JSS Pro plan must never unlock SSS features.
   const proForCategory = isProForCategory(stats, category)
@@ -552,27 +550,6 @@ export function DashboardView({ user, stats, statsLoading, onStartTraining, onSt
           </div>
         </div>
       </div>
-
-      {onOpenRevisionCoach && (
-        <div className="px-5 md:px-8 lg:px-10 mb-5">
-          <button
-            type="button"
-            onClick={onOpenRevisionCoach}
-            className="flex w-full items-center gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-left transition-colors hover:bg-primary/10"
-          >
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-              <BookOpenCheck className="h-5 w-5 text-primary" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-foreground">Smart Revision Coach</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Find the topics you should practice next
-              </p>
-            </div>
-            <ChevronRight className="h-5 w-5 shrink-0 text-primary" />
-          </button>
-        </div>
-      )}
 
       {/* Action grid */}
       <div className="px-5 md:px-8 lg:px-10 mb-5">

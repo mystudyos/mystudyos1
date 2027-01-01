@@ -29,19 +29,4 @@ To help us triage and respond quickly, please include:
 * **Respect user data:** Do not attempt to access, modify, or leak data belonging to real students or leaderboard accounts during your research.
 * **Scope:** Only test against environments or accounts you own or control. Do not perform Denial of Service (DoS) attacks or automated brute-force testing against production systems.
 
-### Response Timeline
-* **Acknowledgment:** We aim to acknowledge receipt of your report within **72 hours**.
-* **Triage:** We will evaluate the severity and reproducibility of the issue within **7 business days** and keep you updated on our progress.
-
-### Out of Scope
-To help us focus on critical risks, the following are generally considered out of scope unless accompanied by a demonstrable security impact:
-* Public Firebase client configuration keys (e.g., `apiKey`, `authDomain`) without an accompanying Firestore/Storage security rule bypass.
-* Missing security headers or cookie flags without a working proof-of-concept exploit.
-* Rate-limiting or brute-force issues on non-authentication endpoints.
-* Self-XSS or vulnerabilities requiring physical access to a victim's device.
-
-### Safe Harbor & Recognition
-We support good-faith security research. If you make a genuine effort to comply with this policy, we will not initiate legal action against you. While StudyOS does not currently offer a paid bug bounty program, we are happy to credit valid findings in our release notes or GitHub Security Advisories upon request.
-
-
 Thank you for helping keep StudyOS safe for students!

@@ -59,12 +59,6 @@ const LeaderboardView = dynamic(() => import("@/components/leaderboard-view").th
 const QuestionCountPicker = dynamic(() => import("@/components/question-count-picker").then((m) => m.QuestionCountPicker))
 const AchievementModal = dynamic(() => import("@/components/achievement-modal").then((m) => m.AchievementModal))
 const HistoryView = dynamic(() => import("@/components/history-view").then((m) => m.HistoryView))
-const RevisionCoachView = dynamic(
-  () => import("@/components/revision-coach-view").then((m) => m.RevisionCoachView)
-)
-const RevisionPracticeView = dynamic(
-  () => import("@/components/revision-practice-view").then((m) => m.RevisionPracticeView)
-)
 const ReviewQuizView = dynamic(() => import("@/components/review-quiz-view").then((m) => m.ReviewQuizView))
 const TimeLimitPicker = dynamic(() => import("@/components/time-limit-picker").then((m) => m.TimeLimitPicker))
 const SchoolSelectionView = dynamic(() => import("@/components/school-selection-view").then((m) => m.SchoolSelectionView))
@@ -104,8 +98,6 @@ type Screen =
   | "legal-cookies"
   | "leaderboard"
   | "history"
-  | "revision-coach"
-  | "revision-practice"
   | "review"
   | "school-selection"
   | "admin-dashboard"
@@ -215,11 +207,7 @@ export default function StudyOSApp() {
     historyDetails?: StoredQuizResult["details"]
     scoreSummary?: { score: number; total: number; accuracy: number }
   } | null>(null)
-  const [revisionPractice, setRevisionPractice] = useState<{
-    title: string
-    questions: Question[]
-  } | null>(null)
-  const [reviewSource, setReviewSource] = useState<"history" | "revision-coach" | "result" | "squad-results">("history")
+  const [reviewSource, setReviewSource] = useState<"history" | "result" | "squad-results">("history")
   const [activeSquadSession, setActiveSquadSession] = useState<SquadSessionPublic | null>(null)
   const [activeSquadStart, setActiveSquadStart] = useState<SquadStartResponse | null>(null)
   const [activeSquadSubmit, setActiveSquadSubmit] = useState<SquadSubmitResponse | null>(null)
@@ -497,10 +485,7 @@ export default function StudyOSApp() {
     }
   }
 
-  const handleSelectHistoryResult = async (
-    result: StoredQuizResult & { id: string },
-    source: "history" | "revision-coach" = "history"
-  ) => {
+  const handleSelectHistoryResult = async (result: StoredQuizResult & { id: string }) => {
     const title =
       result.title ||
       (result.source === "squad"
@@ -526,7 +511,7 @@ export default function StudyOSApp() {
         usesLatex: Boolean(q.usesLatex),
       }))
       setSelectedQuizResult({ title, questions, answers, scoreSummary })
-      setReviewSource(source)
+      setReviewSource("history")
       setScreen("review")
       return
     }
@@ -549,7 +534,7 @@ export default function StudyOSApp() {
             usesLatex: Boolean(q.usesLatex),
           }))
           setSelectedQuizResult({ title, questions, answers, scoreSummary })
-          setReviewSource(source)
+          setReviewSource("history")
           setScreen("review")
           return
         }
@@ -566,7 +551,7 @@ export default function StudyOSApp() {
         historyDetails: result.details,
         scoreSummary,
       })
-      setReviewSource(source)
+      setReviewSource("history")
       setScreen("review")
     }
   }
@@ -901,31 +886,6 @@ export default function StudyOSApp() {
           </div>
         )}
 
-        {screen === "revision-coach" && (
-          <div className="flex-1 overflow-y-auto scrollbar-hide">
-            <RevisionCoachView
-              user={user}
-              onBack={() => setScreen("app")}
-              onSelectResult={(result) => handleSelectHistoryResult(result, "revision-coach")}
-              onStartRevision={(title, questions) => {
-                setRevisionPractice({ title, questions })
-                setScreen("revision-practice")
-              }}
-            />
-          </div>
-        )}
-
-        {screen === "revision-practice" && revisionPractice && (
-          <div className="flex-1 overflow-y-auto scrollbar-hide">
-            <RevisionPracticeView
-              title={revisionPractice.title}
-              questions={revisionPractice.questions}
-              onBack={() => setScreen("revision-coach")}
-              onComplete={handleQuizFinish}
-            />
-          </div>
-        )}
-
         {activeCategory === "JSS" && screen === "surveys-list" && (
           <div className="flex-1 overflow-y-auto scrollbar-hide">
             <SurveysView
@@ -1048,7 +1008,6 @@ export default function StudyOSApp() {
               userAnswers={selectedQuizResult.answers}
               historyDetails={selectedQuizResult.historyDetails}
               scoreSummary={selectedQuizResult.scoreSummary}
-              initialFilter={reviewSource === "revision-coach" ? "wrong" : "all"}
               onBack={() => setScreen(reviewSource)}
             />
           </div>
@@ -1087,7 +1046,6 @@ export default function StudyOSApp() {
                     stats={stats}
                     statsLoading={statsLoading}
                     category={activeCategory}
-                    onOpenRevisionCoach={() => setScreen("revision-coach")}
                     onStartSolidQ={() => {
                       if (activeCategory === "SSS") {
                         setSelectedQuestionCount(40)
