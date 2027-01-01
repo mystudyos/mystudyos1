@@ -9,4 +9,4 @@
 
 **Benefits for Students?**: Updated to focus on timed exam simulations, protected daily exam streaks, subject mastery, the National Ranking Leaderboard, and peer study rooms.
 
-www.studyos1.online  
+www.studyos1.online
