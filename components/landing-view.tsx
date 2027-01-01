@@ -729,7 +729,7 @@ export function LandingView({
                 className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-50 border border-slate-200/80 text-slate-700 hover:bg-[#0077B5] hover:text-white hover:border-[#0077B5] transition-colors"
               >
                 <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M20.447 20.452h-3.551v-5.569c0-1.328-.027-3.037-1.862-3.037-1.835 0-2.133 1.445-2.133 2.939v5.667H9.351V9h3.414v1.588h.048c.478-.9 1.637-1.87 3.37-1.87 3.696 0 4.296 2.466 4.296 5.68v6.18z" />
+                  <path d="M20.447 20.452h-3.551v-5.569c0-1.328-.027-3.037-1.862-3.037-1.835 0-2.133 1.445-2.133 2.939v5.667H9.351V9h3.414v1.588h.048c.478-.9 1.637-1.87 3.37-1.87 3.696 0 4.296 2.466 4.296 5.68v6.18z" />   
                 </svg>
               </a>
 

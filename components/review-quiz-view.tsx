@@ -12,6 +12,7 @@ interface ReviewQuizViewProps {
   userAnswers: (number | null)[]
   historyDetails?: QuizResult["details"]
   scoreSummary?: { score: number; total: number; accuracy: number }
+  initialFilter?: "all" | "wrong"
   onBack: () => void
 }
 
@@ -26,9 +27,10 @@ export function ReviewQuizView({
   userAnswers,
   historyDetails,
   scoreSummary,
+  initialFilter = "all",
   onBack,
 }: ReviewQuizViewProps) {
-  const [filter, setFilter] = useState<"all" | "wrong">("all")
+  const [filter, setFilter] = useState<"all" | "wrong">(initialFilter)
 
   const hasFullQuestions = questions.length > 0
   const fallbackDetails = !hasFullQuestions ? historyDetails || [] : []
